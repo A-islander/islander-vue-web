@@ -85,7 +85,7 @@
           <router-link :to="'/post/' + item.id + '/page/1'">
             <PostNodeHead :postNode="item">
               <template #post-head-tag v-if="plateId == 0">
-                {{ getPlateData(item.plateId).name }}
+                {{ getPlateData(item.plateId)?.name || '未知板块' }}
               </template>
             </PostNodeHead>
           </router-link>

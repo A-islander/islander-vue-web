@@ -20,6 +20,15 @@
           <el-menu-item index="login" style="color: #63acb5">
             <router-link to="/login">{{ cookieName }}</router-link>
           </el-menu-item>
+          <div class="theme-toggle">
+            <el-switch
+              v-model="isDarkMode"
+              inline-prompt
+              :active-icon="Moon"
+              :inactive-icon="Sunny"
+              @change="handleThemeChange"
+            />
+          </div>
         </el-menu>
       </el-header>
     </el-affix>
@@ -236,14 +245,17 @@
 
 <script lang="ts">
 import axios from "axios";
-import { provide, reactive, ref, toRefs } from "vue";
+import { provide, reactive, ref, toRefs, onMounted } from "vue";
 import store from "./store";
+import { Moon, Sunny } from '@element-plus/icons-vue';
 export default {
   setup() {
     let width = document.body.clientWidth;
     let bodyStyle = ref("");
     let mobileStatus = ref(false);
     let mobileDrawerStatus = ref(false);
+    let isDarkMode = ref(false);
+
     if (width > 1024) {
       mobileStatus.value = true;
       bodyStyle = ref("body-container");
@@ -269,6 +281,24 @@ export default {
     };
     GetPlate();
     const activeIndex = ref("1");
+
+    const handleThemeChange = () => {
+      const theme = isDarkMode.value ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', theme);
+      localStorage.setItem('theme', theme);
+
+      const themeLink = document.getElementById('theme-css') as HTMLLinkElement;
+      if (themeLink) {
+        themeLink.href = `/css/${theme}-theme.css`;
+      }
+    };
+
+    onMounted(() => {
+      const savedTheme = localStorage.getItem('theme') || 'light';
+      isDarkMode.value = savedTheme === 'dark';
+      handleThemeChange();
+    });
+
     return {
       ...toRefs(res),
       activeIndex,
@@ -276,6 +306,10 @@ export default {
       mobileStatus,
       mobileDrawerStatus,
       bodyStyle,
+      isDarkMode,
+      Moon,
+      Sunny,
+      handleThemeChange,
     };
   },
 };
@@ -320,5 +354,18 @@ p {
 
 .el-menu {
   border-right: 0;
+}
+
+.theme-toggle {
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  cursor: pointer;
+  z-index: 1000;
+}
+
+.el-menu-demo {
+  position: relative;
 }
 </style>
