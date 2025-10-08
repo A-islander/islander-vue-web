@@ -26,7 +26,7 @@
             :headers="{ Authorization: authToken }"
             multiple
             :on-success="
-              (response) => {
+              (response: any) => {
                 getUploadInfo(response);
               }
             "
@@ -209,7 +209,7 @@ export default defineComponent({
       value: "",
     });
     let res = reactive({
-      list: [],
+      list: [] as any[],
       count: 0,
     });
     let pageRes = reactive({
@@ -245,7 +245,7 @@ export default defineComponent({
             window.scrollTo(0, 0);
             loadingStatus.value = false;
           })
-          .catch((error) => {
+          .catch((_error) => {
             loadingStatus.value = false;
           });
       } else {
@@ -272,7 +272,7 @@ export default defineComponent({
             window.scrollTo(0, 0);
             loadingStatus.value = false;
           })
-          .catch((error) => {
+          .catch((_error) => {
             loadingStatus.value = false;
           });
       }
@@ -330,7 +330,7 @@ export default defineComponent({
         });
       }
     };
-    let delUploadInfo = (file: any, uploadFiles: any) => {
+    let delUploadInfo = (file: any, _uploadFiles: any) => {
       if (file.response !== undefined) {
         for (let i = 0; i < postInput.mediaUrl.length; i++) {
           if (file.response.data.RequestId === postInput.mediaUrl[i].id) {

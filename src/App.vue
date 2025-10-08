@@ -270,8 +270,13 @@ export default {
       cookieName.value = name;
     };
     provide("updateCookieName", updateCookieName);
+    interface PlateItem {
+      id: number;
+      name: string;
+    }
+
     let res = reactive({
-      plateList: [],
+      plateList: [] as PlateItem[],
     });
     let GetPlate = () => {
       axios.get("plate/get").then((response) => {

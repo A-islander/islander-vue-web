@@ -327,3 +327,153 @@ export default defineComponent({
   },
 });
 </script>
+
+<style>
+/* Post页面头部样式 */
+div[style*="border: 10px solid white"] {
+  border: 10px solid var(--bg-header) !important;
+  background-color: var(--bg-secondary);
+  padding: 20px;
+}
+
+/* 面包屑导航样式 */
+.el-breadcrumb {
+  margin-bottom: 20px;
+}
+
+.el-breadcrumb__inner {
+  color: var(--text-primary);
+}
+
+/* 标题样式 */
+div[style*="font-size: 20px; color: #63acb5"] {
+  font-size: 20px;
+  color: var(--text-primary) !important;
+  margin-bottom: 5px;
+}
+
+/* 输入框样式 */
+.el-textarea__inner {
+  background-color: var(--bg-primary);
+  border-color: var(--border-primary);
+  color: var(--text-primary);
+}
+
+.el-textarea__inner::placeholder {
+  color: var(--text-tertiary);
+}
+
+/* 按钮样式 */
+.el-button--primary {
+  background-color: var(--theme-primary);
+  border-color: var(--theme-primary);
+  color: var(--text-inverse);
+}
+
+.el-button--default {
+  background-color: var(--bg-tertiary);
+  border-color: var(--border-primary);
+  color: var(--text-primary);
+}
+
+/* 上传组件样式 */
+.el-upload__tip {
+  color: var(--text-tertiary);
+}
+
+.el-upload-list {
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-primary);
+}
+
+.el-upload-list__item {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-primary);
+}
+
+/* 卡片样式 */
+.el-card {
+  background-color: var(--bg-tertiary);
+  border-color: var(--border-primary);
+}
+
+.el-card__header {
+  background-color: var(--bg-secondary);
+  border-bottom-color: var(--border-primary);
+  color: var(--text-primary);
+}
+
+/* 标签页样式 */
+.el-tabs__header {
+  background-color: var(--bg-secondary);
+}
+
+.el-tabs__nav-wrap::after {
+  background-color: var(--border-primary);
+}
+
+.el-tabs__item {
+  color: var(--text-secondary);
+}
+
+.el-tabs__item.is-active {
+  color: var(--theme-primary);
+}
+
+.el-tabs__active-bar {
+  background-color: var(--theme-primary);
+}
+
+.el-tabs__content {
+  background-color: var(--bg-tertiary);
+}
+
+/* 分页器样式 */
+.el-pagination {
+  margin-top: 20px;
+  justify-content: center;
+}
+
+.el-pagination .el-pager li {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-primary);
+}
+
+.el-pagination .el-pager li.active {
+  background-color: var(--theme-primary);
+  color: var(--text-inverse);
+}
+
+.el-pagination button {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-primary);
+}
+
+/* 消息提示框样式 */
+.el-message {
+  background-color: var(--bg-tertiary);
+  border-color: var(--border-primary);
+  color: var(--text-primary);
+}
+
+.el-message-box {
+  background-color: var(--bg-tertiary);
+  border-color: var(--border-primary);
+  color: var(--text-primary);
+}
+
+.el-message-box__header {
+  border-bottom-color: var(--border-primary);
+}
+
+.el-message-box__title {
+  color: var(--text-primary);
+}
+
+.el-message-box__content {
+  color: var(--text-secondary);
+}
+</style>

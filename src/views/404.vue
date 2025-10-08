@@ -12,5 +12,12 @@ export default {
     width: 100%;
     height: 100%;
     overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    font-weight: bold;
+    color: var(--text-primary);
+    background-color: var(--bg-main);
 }
 </style>

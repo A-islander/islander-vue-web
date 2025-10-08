@@ -1,10 +1,10 @@
 <template>
-  <div class="home" style="margin-left: 20px; margin-right: 20px;">
-    <div style="margin: 0 auto">
-      <img alt="Vue logo" src="../assets/logo.jpg" style="width: 100%" v-if="mobileStatus"/>
+  <div class="home">
+    <div class="logo-container">
+      <img alt="Vue logo" src="../assets/logo.jpg" class="home-logo" v-if="mobileStatus"/>
     </div>
-    <div>
-      <div style="font-size: 40px; color: #63acb5">欢迎来到岛民岛</div>
+    <div class="content">
+      <div class="welcome-title">欢迎来到岛民岛</div>
       <p>
         这里是岛民岛，就跟字面意思一样，是属于岛民的岛。<br />
         这里没有红名，所有岛民拥有相同的权力（如果说直接通过修改数据库去权限的话，还是有一个红名的）。<br />
@@ -68,7 +68,50 @@ export default defineComponent({
 </script>
 
 <style>
+.home {
+  margin-left: 20px;
+  margin-right: 20px;
+  background-color: var(--bg-main);
+  min-height: 100vh;
+}
+
+.logo-container {
+  margin: 0 auto;
+  text-align: center;
+}
+
+.home-logo {
+  width: 100%;
+  max-width: 600px;
+  border-radius: 8px;
+}
+
+.content {
+  padding: 20px 0;
+}
+
+.welcome-title {
+  font-size: 40px;
+  color: var(--text-primary);
+  margin-bottom: 20px;
+  font-weight: bold;
+}
+
+.content p {
+  font-size: 16px;
+  line-height: 1.8;
+  color: var(--text-primary);
+  margin-bottom: 15px;
+}
+
 .home a {
-  color: #63acb5;
+  color: var(--theme-primary);
+  text-decoration: none;
+  transition: color 0.3s ease;
+}
+
+.home a:hover {
+  color: var(--text-primary);
+  text-decoration: underline;
 }
 </style>

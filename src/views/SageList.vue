@@ -1,9 +1,9 @@
 <template>
-  <div style="border: 10px solid white">
-    <div style="font-size: 40px; color: #63acb5; margin-bottom: 5px">
+  <div class="sage-header">
+    <div class="sage-title">
       sage串展示
     </div>
-    <div style="font-size: 20px; color: #63acb5; margin-bottom: 5px">
+    <div class="sage-subtitle">
       看看你做的好事
     </div>
   </div>
@@ -70,3 +70,54 @@ export default defineComponent({
   },
 });
 </script>
+
+<style>
+.sage-header {
+  border: 10px solid var(--bg-header);
+  padding: 20px;
+  margin-bottom: 20px;
+  background-color: var(--bg-secondary);
+}
+
+.sage-title {
+  font-size: 40px;
+  color: var(--text-primary);
+  margin-bottom: 5px;
+}
+
+.sage-subtitle {
+  font-size: 20px;
+  color: var(--text-primary);
+  margin-bottom: 5px;
+}
+
+.plate-class {
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border-primary);
+  margin-bottom: 10px;
+  border-radius: 4px;
+}
+
+/* 分页器样式 */
+.el-pagination {
+  margin-top: 20px;
+  justify-content: center;
+}
+
+.el-pagination .el-pager li {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-primary);
+}
+
+.el-pagination .el-pager li.active {
+  background-color: var(--theme-primary);
+  color: var(--text-inverse);
+}
+
+.el-pagination button {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-primary);
+}
+</style>

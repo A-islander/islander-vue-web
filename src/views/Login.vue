@@ -1,9 +1,9 @@
 <template>
-  <div style="border: 10px solid white">
-    <div style="font-size: 40px; color: #63acb5; margin-bottom: 5px">
+  <div class="login-header">
+    <div class="login-title">
       我的饼干
     </div>
-    <div style="font-size: 20px; color: #63acb5; margin-bottom: 5px">
+    <div class="login-subtitle">
       看看自己说了啥
       <el-button
         @click="clearInputBuff()"
@@ -249,3 +249,100 @@ export default defineComponent({
   },
 });
 </script>
+
+<style>
+.login-header {
+  border: 10px solid var(--bg-header);
+  padding: 20px;
+  margin-bottom: 20px;
+  background-color: var(--bg-secondary);
+}
+
+.login-title {
+  font-size: 40px;
+  color: var(--text-primary);
+  margin-bottom: 5px;
+}
+
+.login-subtitle {
+  font-size: 20px;
+  color: var(--text-primary);
+  margin-bottom: 5px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.box-card {
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border-primary);
+}
+
+.card-header {
+  color: var(--text-primary);
+}
+
+.text {
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.item {
+  margin-bottom: 18px;
+}
+
+/* Element Plus 组件样式覆盖 */
+.el-card {
+  background-color: var(--bg-tertiary);
+  border-color: var(--border-primary);
+}
+
+.el-card__header {
+  background-color: var(--bg-secondary);
+  border-bottom-color: var(--border-primary);
+  color: var(--text-primary);
+}
+
+.el-input__wrapper {
+  background-color: var(--bg-primary);
+  border-color: var(--border-primary);
+}
+
+.el-input__inner {
+  color: var(--text-primary);
+}
+
+.el-button--primary {
+  background-color: var(--theme-primary);
+  border-color: var(--theme-primary);
+  color: var(--text-inverse);
+}
+
+.el-button--default {
+  background-color: var(--bg-tertiary);
+  border-color: var(--border-primary);
+  color: var(--text-primary);
+}
+
+.el-pagination {
+  margin-top: 20px;
+  justify-content: center;
+}
+
+.el-pagination .el-pager li {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-primary);
+}
+
+.el-pagination .el-pager li.active {
+  background-color: var(--theme-primary);
+  color: var(--text-inverse);
+}
+
+.el-pagination button {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-primary);
+}
+</style>
