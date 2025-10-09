@@ -12,7 +12,7 @@
             <PostNode :postNode="item" />
           </div>
         </template>
-        <PostText :text="postNode.value" />
+        <PostText :text="postNode?.value || ''" />
         <div v-for="(item, index) in mediaUrl" :key="index">
           <el-image
             style="width: 150px; height: 150px"
@@ -26,36 +26,36 @@
         </div>
         <slot name="sage-name"> </slot>
         <div style="text-align: right; font-size: 10px; color: #63acb5">
-          <div v-if="deleteStatus" @click="deletePost(postNode.id)">
+          <div v-if="deleteStatus" @click="deletePost(postNode?.id)">
             删除我的串
           </div>
-          <div v-if="recoverStatus" @click="recoverPost(postNode.id)">
+          <div v-if="recoverStatus" @click="recoverPost(postNode?.id)">
             恢复我的串
           </div>
           <div>
             <el-popconfirm
               :title="sageInfo.addInfo"
-              @confirm="sageAdd(postNode.id)"
+              @confirm="sageAdd(postNode?.id)"
             >
               <template #reference>
-                支持SAGE：{{ postNode.sageAddCount }}
+                支持SAGE：{{ postNode?.sageAddCount || 0 }}
               </template>
             </el-popconfirm>
           </div>
           <div>
             <el-popconfirm
               :title="sageInfo.subInfo"
-              @confirm="sageSub(postNode.id)"
+              @confirm="sageSub(postNode?.id)"
             >
               <template #reference>
-                反对SAGE：{{ postNode.sageSubCount }}
+                反对SAGE：{{ postNode?.sageSubCount || 0 }}
               </template>
             </el-popconfirm>
           </div>
         </div>
       </div>
       <div
-        v-for="(item, index) in postNode.lastReplyArr"
+        v-for="(item, index) in postNode?.lastReplyArr"
         :key="index"
         class="card-reply"
       >
@@ -95,8 +95,14 @@ export default defineComponent({
     userId: Number,
   },
   setup(props) {
+    interface PostNodeItem {
+      id: number;
+      showStatus?: boolean;
+      [key: string]: any;
+    }
+
     let res = reactive({
-      postList: [] as PostNode[],
+      postList: [] as PostNodeItem[],
     });
     let sageInfo = reactive({
       addInfo: "你要sage它吗？",
@@ -131,16 +137,16 @@ export default defineComponent({
         if (post === null) {
           axios.get("forum/get?postId=" + postId).then((response) => {
             res.postList.push(response.data.data);
-            res.postList[res.postList.length - 1]["showStatus"] = true;
+            (res.postList[res.postList.length - 1] as any)["showStatus"] = true;
             store.commit("addPost", res.postList[res.postList.length - 1]);
           });
         } else {
           res.postList.push(post);
-          res.postList[res.postList.length - 1]["showStatus"] = true;
+          (res.postList[res.postList.length - 1] as any)["showStatus"] = true;
         }
       }
     };
-    let mediaUrl = ref([]);
+    let mediaUrl = ref([] as any[]);
     let getMediaUrl = () => {
       if (props.postNode !== undefined) {
         if (props.postNode.mediaUrl !== "") {
@@ -266,16 +272,201 @@ export default defineComponent({
 });
 </script>
 <style>
+#post-node-contanier {
+  background-color: var(--bg-tertiary);
+  border-radius: 8px; /* 与el-card的圆角保持一致 */
+}
+
+/* 卡片样式 */
+.box-card {
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--theme-primary);
+  color: var(--text-primary);
+  transition: all 0.3s ease;
+  border-radius: 8px; /* 确保卡片圆角与容器一致 */
+}
+
+.box-card:hover {
+  border-color: var(--theme-primary);
+  box-shadow: 0 0 8px rgba(99, 172, 181, 0.3);
+}
+
+.el-card__header {
+  background-color: var(--bg-secondary);
+  border-bottom-color: var(--border-primary);
+  color: var(--text-primary);
+}
+
+/* 黑暗模式下的card header分割线 */
+[data-theme="dark"] .el-card__header {
+  border-bottom-color: #4c4d4f; /* 黑暗模式使用灰色分割线 */
+}
+
+.el-card__body {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
 #post-node-contanier div.card-header {
   font-size: 10px;
-  color: #63acb5;
+  color: var(--text-primary);
 }
 
 #post-node-contanier div.card-reply {
   font-size: 10px;
-  color: #63acb5;
+  color: var(--text-primary);
   margin-bottom: 5px;
 }
+
+/* 文字内容样式 */
+.text.item {
+  color: #606266; /* 明亮模式使用深灰色 */
+  line-height: 1.6;
+}
+
+/* 黑暗模式下的文字样式 */
+[data-theme="dark"] .text.item {
+  color: #c0c4cc; /* 黑暗模式使用浅灰色 */
+}
+
+/* PostText组件中的链接和按钮样式 */
+.text.item a {
+  color: #606266 !important; /* 明亮模式使用深灰色 */
+  text-decoration: none;
+  transition: color 0.3s ease;
+}
+
+.text.item a:hover {
+  color: var(--theme-primary) !important;
+}
+
+.text-item .el-button {
+  color: #606266 !important; /* 明亮模式使用深灰色 */
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: inherit;
+  transition: color 0.3s ease;
+}
+
+.text-item .el-button:hover {
+  color: var(--theme-primary) !important;
+}
+
+/* 黑暗模式下的PostText样式 */
+[data-theme="dark"] .text.item a {
+  color: #c0c4cc !important; /* 黑暗模式使用浅灰色 */
+}
+
+[data-theme="dark"] .text-item .el-button {
+  color: #c0c4cc !important; /* 黑暗模式使用浅灰色 */
+}
+
+/* 右侧操作区域样式 */
+div[style*="text-align: right; font-size: 10px"] {
+  color: var(--text-primary) !important;
+}
+
+div[style*="text-align: right; font-size: 10px"] div {
+  cursor: pointer;
+  transition: color 0.3s ease;
+  margin: 2px 0;
+}
+
+div[style*="text-align: right; font-size: 10px"] div:hover {
+  color: var(--theme-primary) !important;
+}
+
+/* 图片样式 */
+.el-image {
+  border-radius: 4px;
+  border: 1px solid var(--border-primary);
+  transition: border-color 0.3s ease;
+}
+
+.el-image:hover {
+  border-color: var(--theme-primary);
+}
+
+/* 弹出确认框样式 */
+.el-popconfirm {
+  color: var(--text-primary);
+}
+
+.el-popconfirm__reference {
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: color 0.3s ease;
+}
+
+.el-popconfirm__reference:hover {
+  color: var(--theme-primary);
+}
+
+/* 嵌套的PostNode样式 */
+div[style*="margin-bottom: 10px"] {
+  border-left: 2px solid var(--border-primary);
+  padding-left: 10px;
+  margin-left: 10px;
+}
+
+/* 按钮样式 */
+.el-button {
+  background-color: var(--bg-tertiary);
+  border-color: var(--border-primary);
+  color: var(--text-primary);
+}
+
+.el-button:hover {
+  background-color: var(--bg-secondary);
+  border-color: var(--theme-primary);
+  color: var(--theme-primary);
+}
+
+.el-button--primary {
+  background-color: var(--theme-primary);
+  border-color: var(--theme-primary);
+  color: var(--text-inverse);
+}
+
+/* 消息提示框样式 */
+.el-message {
+  background-color: var(--bg-tertiary);
+  border-color: var(--border-primary);
+  color: var(--text-primary);
+}
+
+.el-popover {
+  background-color: var(--bg-tertiary);
+  border-color: var(--border-primary);
+  color: var(--text-primary);
+}
+
+.el-popconfirm__main {
+  color: var(--text-primary);
+}
+
+.el-popconfirm__footer .el-button {
+  background-color: var(--bg-secondary);
+  border-color: var(--border-primary);
+  color: var(--text-primary);
+}
+
+.el-popconfirm__footer .el-button--primary {
+  background-color: var(--theme-primary);
+  border-color: var(--theme-primary);
+  color: var(--text-inverse);
+}
+
+/* 黑暗模式下的卡片样式 */
+[data-theme="dark"] .box-card {
+  border-color: #4c4d4f; /* 黑暗模式使用灰色边框 */
+}
+
+[data-theme="dark"] .box-card:hover {
+  box-shadow: 0 0 8px rgba(76, 77, 79, 0.3); /* 灰色阴影 */
+}
+
 /* #post-node-contanier div.el-card__body {
   min-height: 50px;
   padding-bottom: 5px;

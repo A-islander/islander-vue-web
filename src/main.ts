@@ -12,7 +12,7 @@ app.config.globalProperties.$axios = axios
 
 for (const iconName in ElIconModules) {
     if (Reflect.has(ElIconModules, iconName)) {
-        const item = ElIconModules[iconName]
+        const item = ElIconModules[iconName as keyof typeof ElIconModules]
         app.component(iconName, item)
     }
 }

@@ -1,9 +1,9 @@
 <template>
-  <div style="border: 10px solid white">
-    <div style="font-size: 40px; color: #63acb5; margin-bottom: 5px">
+  <div class="plate-header">
+    <div class="plate-title">
       {{ plateData.name }}
     </div>
-    <div style="font-size: 20px; color: #63acb5; margin-bottom: 5px">
+    <div class="plate-subtitle">
       {{ plateData.value }}
     </div>
     <el-input
@@ -403,7 +403,154 @@ export default defineComponent({
 });
 </script>
 <style>
+/* 板块头部样式 */
+.plate-header {
+  border: 10px solid var(--bg-header);
+  background-color: var(--bg-secondary);
+  padding: 20px;
+  /* margin-bottom: 20px; */
+}
+
+.plate-title {
+  font-size: 40px;
+  color: var(--text-primary);
+  margin-bottom: 5px;
+}
+
+.plate-subtitle {
+  font-size: 20px;
+  color: var(--text-primary);
+  margin-bottom: 5px;
+}
+
 .plate-class {
-  border: 10px solid white;
+  border: 10px solid var(--bg-header);
+  background-color: var(--bg-tertiary);
+  /* margin-bottom: 10px; */
+  /* border-radius: 4px; */
+  transition: all 0.3s ease;
+  color: #606266; /* 明亮模式使用深灰色 */
+}
+
+.plate-class:hover {
+  border-color: var(--border-secondary);
+}
+
+/* 黑暗模式下的plate-class文字样式 */
+[data-theme="dark"] .plate-class {
+  color: #c0c4cc; /* 黑暗模式使用浅灰色 */
+}
+
+/* 分页器样式 */
+.el-pagination {
+  margin-top: 20px;
+  justify-content: center;
+}
+
+.el-pagination .el-pager li {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-primary);
+}
+
+.el-pagination .el-pager li.active {
+  background-color: var(--theme-primary);
+  color: var(--text-inverse);
+}
+
+.el-pagination button {
+  background-color: var(--bg-tertiary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-primary);
+}
+
+/* 抽屉样式 */
+.el-drawer {
+  background-color: var(--bg-aside) !important;
+}
+
+.el-drawer__header {
+  background-color: var(--bg-header);
+  border-bottom: 1px solid var(--border-primary);
+  color: var(--theme-primary);
+}
+
+/* el-input 样式 */
+.el-textarea__inner {
+  background-color: var(--bg-primary);
+  border: 1px solid #dcdfe6; /* 明亮模式边框色 */
+  color: #606266; /* 明亮模式使用深灰色 */
+  transition: all 0.3s ease;
+}
+
+.el-textarea__inner:focus {
+  border-color: #63acb5; /* 明亮模式聚焦边框色 */
+  box-shadow: 0 0 0 2px rgba(99, 172, 181, 0.2);
+}
+
+.el-textarea__inner::placeholder {
+  color: var(--text-tertiary);
+}
+
+.el-textarea:hover .el-textarea__inner {
+  border-color: #c0c4cc; /* 明亮模式悬停边框色 */
+}
+
+/* el-input (普通输入框) 样式 */
+.el-input__wrapper {
+  background-color: var(--bg-primary);
+  border: 1px solid #dcdfe6; /* 明亮模式边框色 */
+  color: var(--text-primary);
+  transition: all 0.3s ease;
+}
+
+.el-input__wrapper:hover {
+  border-color: #c0c4cc; /* 明亮模式悬停边框色 */
+}
+
+.el-input__wrapper.is-focus {
+  border-color: #63acb5; /* 明亮模式聚焦边框色 */
+  box-shadow: 0 0 0 2px rgba(99, 172, 181, 0.2);
+}
+
+.el-input__inner {
+  color: #606266; /* 明亮模式使用深灰色 */
+  background-color: transparent;
+}
+
+.el-input__inner::placeholder {
+  color: var(--text-tertiary);
+}
+
+/* 黑暗模式下的特殊处理 */
+[data-theme="dark"] .el-textarea__inner {
+  color: #c0c4cc; /* 黑暗模式使用浅灰色 */
+  border-color: #4c4d4f; /* 黑暗模式边框色 */
+}
+
+[data-theme="dark"] .el-textarea__inner:focus {
+  border-color: #4a9e9e; /* 黑暗模式聚焦边框色 */
+  box-shadow: 0 0 0 2px rgba(74, 158, 158, 0.2);
+}
+
+[data-theme="dark"] .el-textarea:hover .el-textarea__inner {
+  border-color: #6c6e72; /* 黑暗模式悬停边框色 */
+}
+
+[data-theme="dark"] .el-input__wrapper {
+  border-color: #4c4d4f; /* 黑暗模式边框色 */
+}
+
+[data-theme="dark"] .el-input__wrapper:hover {
+  border-color: #6c6e72; /* 黑暗模式悬停边框色 */
+}
+
+[data-theme="dark"] .el-input__wrapper.is-focus {
+  border-color: #4a9e9e; /* 黑暗模式聚焦边框色 */
+  box-shadow: 0 0 0 2px rgba(74, 158, 158, 0.2);
+}
+
+[data-theme="dark"] .el-input__inner {
+  color: #c0c4cc; /* 黑暗模式使用浅灰色 */
 }
 </style>

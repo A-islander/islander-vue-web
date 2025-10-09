@@ -6,7 +6,7 @@ export default createStore({
     name: localStorage.getItem("name"),
     userId: Number(localStorage.getItem("userId")),
     plate: [],
-    postList: [] as Object[],
+    postList: [] as any[],
     imgToken: "",
   },
   getters: {
