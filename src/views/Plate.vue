@@ -407,7 +407,7 @@ export default defineComponent({
 .plate-header {
   border: 10px solid var(--bg-header);
   background-color: var(--bg-secondary);
-  padding: 20px;
+  /* padding: 20px; */
   /* margin-bottom: 20px; */
 }
 

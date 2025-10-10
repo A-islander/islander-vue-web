@@ -333,7 +333,7 @@ export default defineComponent({
 div[style*="border: 10px solid white"] {
   border: 10px solid var(--bg-header) !important;
   background-color: var(--bg-secondary);
-  padding: 20px;
+  /* padding: 10px; */
 }
 
 /* 面包屑导航样式 */
