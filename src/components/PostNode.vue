@@ -341,16 +341,18 @@ export default defineComponent({
 }
 
 .text-item .el-button {
-  color: #606266 !important; /* 明亮模式使用深灰色 */
+  color: #63acb5 !important; /* 串号使用蓝绿色主题色高亮 */
   background: none;
   border: none;
   padding: 0;
   font-size: inherit;
   transition: color 0.3s ease;
+  text-decoration: underline;
 }
 
 .text-item .el-button:hover {
-  color: var(--theme-primary) !important;
+  color: #63acb5 !important;
+  text-decoration: none;
 }
 
 /* 黑暗模式下的PostText样式 */
@@ -359,7 +361,7 @@ export default defineComponent({
 }
 
 [data-theme="dark"] .text-item .el-button {
-  color: #c0c4cc !important; /* 黑暗模式使用浅灰色 */
+  color: #63acb5 !important; /* 黑暗模式下串号也使用蓝绿色主题色 */
 }
 
 /* 右侧操作区域样式 */
@@ -405,9 +407,6 @@ div[style*="text-align: right; font-size: 10px"] div:hover {
 
 /* 嵌套的PostNode样式 */
 div[style*="margin-bottom: 10px"] {
-  border-left: 2px solid var(--border-primary);
-  padding-left: 10px;
-  margin-left: 10px;
 }
 
 /* 按钮样式 */

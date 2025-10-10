@@ -131,7 +131,7 @@
           </a>
         </el-menu>
       </el-aside>
-      <el-main>
+      <el-main style="padding:0px">
         <router-view v-slot="{ Component }">
           <keep-alive include="plate,login">
             <component :is="Component" />
