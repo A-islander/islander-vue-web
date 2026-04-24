@@ -18,8 +18,8 @@
     >
     </el-input>
     <el-row v-if="plateId != 0">
-      <el-col :span="12">
-        <div style="text-align: left">
+      <el-col :span="16">
+        <div style="text-align: left; display: flex; align-items: center; gap: 8px">
           <el-upload
             class="upload-demo"
             action="https://forum-api.islander.top/img/upload"
@@ -34,21 +34,28 @@
             :limit="5"
             ref="upload"
           >
-            <el-button type="primary" color="#63acb5">
+            <el-button type="primary" color="var(--theme-primary)">
               <el-icon><film /></el-icon>
             </el-button>
             <template #tip>
-              <div class="el-upload__tip">图片大小需小于500kb。</div>
+              <div class="el-upload__tip">图片大小需小于20MB。</div>
             </template>
           </el-upload>
+          <VideoUpload
+            action="https://forum-api.islander.top/img/upload"
+            :headers="{ Authorization: authToken }"
+            :max-size="20"
+            @success="getVideoUploadInfo"
+            @remove="delVideoUploadInfo"
+          />
         </div>
       </el-col>
-      <el-col :span="12">
+      <el-col :span="8">
         <div style="text-align: right">
           <el-button-group>
             <el-button
               type="primary"
-              color="#63acb5"
+              color="var(--theme-primary)"
               @click="drawInfo.status = true"
             >
               (`ヮ´ )
@@ -63,7 +70,7 @@
                   postInput.mediaUrl
                 )
               "
-              color="#63acb5"
+              color="var(--theme-primary)"
               :loading="postingStatus"
             >
               回复
@@ -91,7 +98,7 @@
           </router-link>
         </template>
         <template #reply-count>
-          <div style="font-size: 10px; color: #63acb5">
+          <div style="font-size: 10px; color: var(--theme-secondary)">
             还有{{ item.replyCount }}条串
           </div></template
         >
@@ -113,7 +120,7 @@
     :size="drawInfo.size"
   >
     <template #title>
-      <span style="color: #63acb5"> 选择你的颜文字酱！ </span>
+      <span style="color: var(--theme-secondary)"> 选择你的颜文字酱！ </span>
     </template>
     <template #default>
       <el-row style="text-align: center">
@@ -124,7 +131,7 @@
           :key="index"
           style="height: 50px"
         >
-          <el-button type="text" style="color: #63acb5">
+          <el-button type="text" style="color: var(--theme-secondary)">
             {{ item }}
           </el-button>
         </el-col>
@@ -138,6 +145,7 @@ import { defineComponent, onUpdated, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import PostNode from "../components/PostNode.vue";
 import PostNodeHead from "../components/PostNodeHead.vue";
+import VideoUpload from "../components/VideoUpload.vue";
 import store from "../store";
 import emoji from "../assets/emoji";
 import { ElMessage } from "element-plus";
@@ -147,6 +155,7 @@ export default defineComponent({
   components: {
     PostNode,
     PostNodeHead,
+    VideoUpload,
   },
   setup() {
     let drawInfo = reactive({
@@ -182,7 +191,7 @@ export default defineComponent({
     let postInput = reactive({
       value: getInputBuff(),
       title: "",
-      mediaUrl: [] as Array<{ id: string; url: string; thumbnailUrl: string }>,
+      mediaUrl: [] as Array<{ id: string; url: string; thumbnailUrl: string; type?: string }>,
     });
     let postAdd = (str: string) => {
       let input = document.getElementById("plate-input");
@@ -339,6 +348,16 @@ export default defineComponent({
         }
       }
     };
+    let getVideoUploadInfo = (mediaItem: { id: string; url: string; thumbnailUrl: string; type: string }) => {
+      postInput.mediaUrl.push(mediaItem);
+    };
+    let delVideoUploadInfo = () => {
+      for (let i = postInput.mediaUrl.length - 1; i >= 0; i--) {
+        if (postInput.mediaUrl[i].type === "video") {
+          postInput.mediaUrl.splice(i, 1);
+        }
+      }
+    };
     const route = useRoute();
     plateId.value = route.params.plateId;
     pageRes.page = Number(route.params.page);
@@ -413,13 +432,13 @@ export default defineComponent({
 
 .plate-title {
   font-size: 40px;
-  color: var(--text-primary);
+  color: var(--theme-secondary);
   margin-bottom: 5px;
 }
 
 .plate-subtitle {
   font-size: 20px;
-  color: var(--text-primary);
+  color: var(--text-secondary);
   margin-bottom: 5px;
 }
 
@@ -429,16 +448,11 @@ export default defineComponent({
   /* margin-bottom: 10px; */
   /* border-radius: 4px; */
   transition: all 0.3s ease;
-  color: #606266; /* 明亮模式使用深灰色 */
+  color: var(--text-primary);
 }
 
 .plate-class:hover {
   border-color: var(--border-secondary);
-}
-
-/* 黑暗模式下的plate-class文字样式 */
-[data-theme="dark"] .plate-class {
-  color: #c0c4cc; /* 黑暗模式使用浅灰色 */
 }
 
 /* 分页器样式 */
@@ -448,20 +462,20 @@ export default defineComponent({
 }
 
 .el-pagination .el-pager li {
-  background-color: var(--bg-tertiary);
-  color: var(--text-primary);
-  border: 1px solid var(--border-primary);
+  background-color: var(--bg-tertiary) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-primary) !important;
 }
 
 .el-pagination .el-pager li.active {
-  background-color: var(--theme-primary);
-  color: var(--text-inverse);
+  background-color: var(--theme-primary) !important;
+  color: var(--text-inverse) !important;
 }
 
 .el-pagination button {
-  background-color: var(--bg-tertiary);
-  color: var(--text-primary);
-  border: 1px solid var(--border-primary);
+  background-color: var(--bg-tertiary) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-primary) !important;
 }
 
 /* 抽屉样式 */
@@ -470,87 +484,55 @@ export default defineComponent({
 }
 
 .el-drawer__header {
-  background-color: var(--bg-header);
-  border-bottom: 1px solid var(--border-primary);
-  color: var(--theme-primary);
+  background-color: var(--bg-header) !important;
+  border-bottom: 1px solid var(--border-primary) !important;
+  color: var(--theme-primary) !important;
 }
 
 /* el-input 样式 */
 .el-textarea__inner {
-  background-color: var(--bg-primary);
-  border: 1px solid #dcdfe6; /* 明亮模式边框色 */
-  color: #606266; /* 明亮模式使用深灰色 */
+  background-color: var(--bg-primary) !important;
+  border: 1px solid var(--border-primary) !important;
+  box-shadow: none !important;
+  color: var(--text-primary) !important;
   transition: all 0.3s ease;
 }
 
 .el-textarea__inner:focus {
-  border-color: #63acb5; /* 明亮模式聚焦边框色 */
-  box-shadow: 0 0 0 2px rgba(99, 172, 181, 0.2);
+  border-color: var(--theme-primary) !important;
+  box-shadow: 0 0 0 1px var(--theme-primary) inset !important;
 }
 
 .el-textarea__inner::placeholder {
-  color: var(--text-tertiary);
+  color: var(--text-tertiary) !important;
 }
 
 .el-textarea:hover .el-textarea__inner {
-  border-color: #c0c4cc; /* 明亮模式悬停边框色 */
+  border-color: var(--border-secondary) !important;
 }
 
 /* el-input (普通输入框) 样式 */
 .el-input__wrapper {
-  background-color: var(--bg-primary);
-  border: 1px solid #dcdfe6; /* 明亮模式边框色 */
-  color: var(--text-primary);
+  background-color: var(--bg-primary) !important;
+  box-shadow: 0 0 0 1px var(--border-primary) inset !important;
+  color: var(--text-primary) !important;
   transition: all 0.3s ease;
 }
 
 .el-input__wrapper:hover {
-  border-color: #c0c4cc; /* 明亮模式悬停边框色 */
+  box-shadow: 0 0 0 1px var(--border-secondary) inset !important;
 }
 
 .el-input__wrapper.is-focus {
-  border-color: #63acb5; /* 明亮模式聚焦边框色 */
-  box-shadow: 0 0 0 2px rgba(99, 172, 181, 0.2);
+  box-shadow: 0 0 0 1px var(--theme-primary) inset !important;
 }
 
 .el-input__inner {
-  color: #606266; /* 明亮模式使用深灰色 */
-  background-color: transparent;
+  color: var(--text-primary) !important;
+  background-color: transparent !important;
 }
 
 .el-input__inner::placeholder {
-  color: var(--text-tertiary);
-}
-
-/* 黑暗模式下的特殊处理 */
-[data-theme="dark"] .el-textarea__inner {
-  color: #c0c4cc; /* 黑暗模式使用浅灰色 */
-  border-color: #4c4d4f; /* 黑暗模式边框色 */
-}
-
-[data-theme="dark"] .el-textarea__inner:focus {
-  border-color: #4a9e9e; /* 黑暗模式聚焦边框色 */
-  box-shadow: 0 0 0 2px rgba(74, 158, 158, 0.2);
-}
-
-[data-theme="dark"] .el-textarea:hover .el-textarea__inner {
-  border-color: #6c6e72; /* 黑暗模式悬停边框色 */
-}
-
-[data-theme="dark"] .el-input__wrapper {
-  border-color: #4c4d4f; /* 黑暗模式边框色 */
-}
-
-[data-theme="dark"] .el-input__wrapper:hover {
-  border-color: #6c6e72; /* 黑暗模式悬停边框色 */
-}
-
-[data-theme="dark"] .el-input__wrapper.is-focus {
-  border-color: #4a9e9e; /* 黑暗模式聚焦边框色 */
-  box-shadow: 0 0 0 2px rgba(74, 158, 158, 0.2);
-}
-
-[data-theme="dark"] .el-input__inner {
-  color: #c0c4cc; /* 黑暗模式使用浅灰色 */
+  color: var(--text-tertiary) !important;
 }
 </style>
