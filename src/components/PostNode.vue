@@ -14,7 +14,16 @@
         </template>
         <PostText :text="postNode?.value || ''" />
         <div v-for="(item, index) in mediaUrl" :key="index">
+          <video
+            v-if="item.type === 'video'"
+            :src="item.url"
+            :poster="item.thumbnailUrl"
+            controls
+            preload="metadata"
+            style="max-width: 100%; max-height: 360px; border-radius: 4px"
+          ></video>
           <el-image
+            v-else
             style="width: 150px; height: 150px"
             :src="item.thumbnailUrl"
             :preview-src-list="[item.url]"
@@ -25,7 +34,7 @@
           </el-image>
         </div>
         <slot name="sage-name"> </slot>
-        <div style="text-align: right; font-size: 10px; color: #63acb5">
+        <div style="text-align: right; font-size: 10px; color: var(--theme-secondary)">
           <div v-if="deleteStatus" @click="deletePost(postNode?.id)">
             删除我的串
           </div>
@@ -273,43 +282,37 @@ export default defineComponent({
 </script>
 <style>
 #post-node-contanier {
-  background-color: var(--bg-tertiary);
-  border-radius: 8px; /* 与el-card的圆角保持一致 */
+  background-color: var(--bg-tertiary) !important;
+  border-radius: 8px;
 }
 
-/* 卡片样式 */
 .box-card {
-  background-color: var(--bg-tertiary);
-  border: 1px solid var(--theme-primary);
-  color: var(--text-primary);
+  background-color: var(--bg-tertiary) !important;
+  border: 1px solid var(--theme-primary) !important;
+  color: var(--text-primary) !important;
   transition: all 0.3s ease;
-  border-radius: 8px; /* 确保卡片圆角与容器一致 */
+  border-radius: 8px;
 }
 
 .box-card:hover {
-  border-color: var(--theme-primary);
-  box-shadow: 0 0 8px rgba(99, 172, 181, 0.3);
+  border-color: var(--theme-primary) !important;
+  box-shadow: 0 0 8px var(--shadow-light);
 }
 
 .el-card__header {
-  background-color: var(--bg-secondary);
-  border-bottom-color: var(--border-primary);
-  color: var(--text-primary);
-}
-
-/* 黑暗模式下的card header分割线 */
-[data-theme="dark"] .el-card__header {
-  border-bottom-color: #4c4d4f; /* 黑暗模式使用灰色分割线 */
+  background-color: var(--bg-secondary) !important;
+  border-bottom-color: var(--border-primary) !important;
+  color: var(--theme-secondary) !important;
 }
 
 .el-card__body {
-  background-color: var(--bg-tertiary);
-  color: var(--text-primary);
+  background-color: var(--bg-tertiary) !important;
+  color: var(--text-primary) !important;
 }
 
 #post-node-contanier div.card-header {
   font-size: 10px;
-  color: var(--text-primary);
+  color: var(--theme-secondary);
 }
 
 #post-node-contanier div.card-reply {
@@ -320,18 +323,13 @@ export default defineComponent({
 
 /* 文字内容样式 */
 .text.item {
-  color: #606266; /* 明亮模式使用深灰色 */
+  color: var(--text-primary);
   line-height: 1.6;
-}
-
-/* 黑暗模式下的文字样式 */
-[data-theme="dark"] .text.item {
-  color: #c0c4cc; /* 黑暗模式使用浅灰色 */
 }
 
 /* PostText组件中的链接和按钮样式 */
 .text.item a {
-  color: #606266 !important; /* 明亮模式使用深灰色 */
+  color: var(--text-secondary) !important;
   text-decoration: none;
   transition: color 0.3s ease;
 }
@@ -341,7 +339,7 @@ export default defineComponent({
 }
 
 .text-item .el-button {
-  color: #63acb5 !important; /* 串号使用蓝绿色主题色高亮 */
+  color: var(--theme-secondary) !important;
   background: none;
   border: none;
   padding: 0;
@@ -351,17 +349,8 @@ export default defineComponent({
 }
 
 .text-item .el-button:hover {
-  color: #63acb5 !important;
+  color: var(--theme-primary) !important;
   text-decoration: none;
-}
-
-/* 黑暗模式下的PostText样式 */
-[data-theme="dark"] .text.item a {
-  color: #c0c4cc !important; /* 黑暗模式使用浅灰色 */
-}
-
-[data-theme="dark"] .text-item .el-button {
-  color: #63acb5 !important; /* 黑暗模式下串号也使用蓝绿色主题色 */
 }
 
 /* 右侧操作区域样式 */
@@ -382,12 +371,19 @@ div[style*="text-align: right; font-size: 10px"] div:hover {
 /* 图片样式 */
 .el-image {
   border-radius: 4px;
-  border: 1px solid var(--border-primary);
+  border: 1px solid var(--border-primary) !important;
   transition: border-color 0.3s ease;
 }
 
 .el-image:hover {
-  border-color: var(--theme-primary);
+  border-color: var(--theme-primary) !important;
+}
+
+/* 视频播放器样式 */
+video {
+  border: 1px solid var(--border-primary) !important;
+  border-radius: 4px;
+  background-color: #000;
 }
 
 /* 弹出确认框样式 */
@@ -455,15 +451,6 @@ div[style*="margin-bottom: 10px"] {
   background-color: var(--theme-primary);
   border-color: var(--theme-primary);
   color: var(--text-inverse);
-}
-
-/* 黑暗模式下的卡片样式 */
-[data-theme="dark"] .box-card {
-  border-color: #4c4d4f; /* 黑暗模式使用灰色边框 */
-}
-
-[data-theme="dark"] .box-card:hover {
-  box-shadow: 0 0 8px rgba(76, 77, 79, 0.3); /* 灰色阴影 */
 }
 
 /* #post-node-contanier div.el-card__body {

@@ -6,18 +6,18 @@
           :default-active="activeIndex"
           class="el-menu-demo"
           mode="horizontal"
-          active-text-color="#63acb5"
+          active-text-color="var(--theme-primary)"
           menu-trigger="click"
         >
           <el-menu-item
             index="plate"
-            style="color: #63acb5"
+            style="color: var(--theme-secondary)"
             v-if="!mobileStatus"
             @click="mobileDrawerStatus = true"
           >
             <span>板块选择</span>
           </el-menu-item>
-          <el-menu-item index="login" style="color: #63acb5">
+          <el-menu-item index="login" style="color: var(--theme-secondary)">
             <router-link to="/login">{{ cookieName }}</router-link>
           </el-menu-item>
           <div class="theme-toggle">
@@ -44,27 +44,27 @@
             <img alt="Vue logo" src="https://island-image.oss-cn-beijing.aliyuncs.com/banner/k4zb5lu_10.jpg" style="width: 100%" />
           </div>
           <router-link to="/home">
-            <el-menu-item index="1" style="color: #63acb5">
+            <el-menu-item index="1" style="color: var(--theme-secondary)">
               <el-icon><house /></el-icon>
               <div>首页</div>
             </el-menu-item>
           </router-link>
           <router-link :to="'/plate/0/page/1'">
-            <el-menu-item :index="'plate-' + 0" style="color: #63acb5">
+            <el-menu-item :index="'plate-' + 0" style="color: var(--theme-secondary)">
               <el-icon><guide /></el-icon>
               <div>时间线</div>
             </el-menu-item>
           </router-link>
           <el-sub-menu index="2">
             <template #title>
-              <el-icon style="color: #63acb5"><location /></el-icon>
-              <span style="color: #63acb5">板块</span>
+              <el-icon style="color: var(--theme-secondary)"><location /></el-icon>
+              <span style="color: var(--theme-secondary)">板块</span>
             </template>
             <div v-for="(item, index) in plateList" :key="index">
               <router-link :to="'/plate/' + item.id + '/page/1'">
                 <el-menu-item
                   :index="'plate-' + item.id"
-                  style="color: #63acb5"
+                  style="color: var(--theme-secondary)"
                 >
                   <el-icon><guide /></el-icon>
                   <div>{{ item.name }}</div>
@@ -73,19 +73,19 @@
             </div>
           </el-sub-menu>
           <router-link to="/sageList">
-            <el-menu-item index="sageList" style="color: #63acb5">
+            <el-menu-item index="sageList" style="color: var(--theme-secondary)">
               <el-icon><location /></el-icon>
               <div>sage串展示</div>
             </el-menu-item>
           </router-link>
           <a href="http://gitea.islander.top" target="_blank">
-            <el-menu-item index="3" style="color: #63acb5">
+            <el-menu-item index="3" style="color: var(--theme-secondary)">
               <el-icon><location /></el-icon>
               <div>岛民hub</div>
             </el-menu-item>
           </a>
           <a href="https://github.com/A-islander/post-backup" target="_blank">
-            <el-menu-item index="3" style="color: #63acb5">
+            <el-menu-item index="3" style="color: var(--theme-secondary)">
               <el-icon><location /></el-icon>
               <div>串备份地址</div>
             </el-menu-item>
@@ -94,37 +94,37 @@
             href="https://docs.apipost.cn/preview/b58077f3ebc9caeb/6a197cc600cf6f5c"
             target="_blank"
           >
-            <el-menu-item index="4" style="color: #63acb5">
+            <el-menu-item index="4" style="color: var(--theme-secondary)">
               <el-icon><location /></el-icon>
               <div>接口文档</div>
             </el-menu-item>
           </a>
           <a href="https://www.nmbxd.com" target="_blank">
-            <el-menu-item index="8" style="color: #63acb5">
+            <el-menu-item index="8" style="color: var(--theme-secondary)">
               <el-icon><location /></el-icon>
               <div>x岛（三酱岛）</div>
             </el-menu-item>
           </a>
           <a href="https://www.naodong.fun" target="_blank">
-            <el-menu-item index="5" style="color: #63acb5">
+            <el-menu-item index="5" style="color: var(--theme-secondary)">
               <el-icon><location /></el-icon>
               <div>脑洞</div>
             </el-menu-item>
           </a>
           <a href="http://bog.ac" target="_blank">
-            <el-menu-item index="6" style="color: #63acb5">
+            <el-menu-item index="6" style="color: var(--theme-secondary)">
               <el-icon><location /></el-icon>
               <div>bog岛</div>
             </el-menu-item>
           </a>
           <a href="https://huanleegao.com/t" target="_blank">
-            <el-menu-item index="7" style="color: #63acb5">
+            <el-menu-item index="7" style="color: var(--theme-secondary)">
               <el-icon><location /></el-icon>
               <div>欢乐恶狗岛</div>
             </el-menu-item>
           </a>
           <a href="https://mszym.top/" target="_blank">
-            <el-menu-item index="7" style="color: #63acb5">
+            <el-menu-item index="7" style="color: var(--theme-secondary)">
               <el-icon><location /></el-icon>
               <div>钉幕石之音</div>
             </el-menu-item>
@@ -142,7 +142,7 @@
   </div>
   <el-drawer v-model="mobileDrawerStatus" size="50%" direction="ltr">
     <template #title>
-      <span style="color: #63acb5">板块选择</span>
+      <span style="color: var(--theme-secondary)">板块选择</span>
     </template>
     <el-menu
       default-active="2"
@@ -154,28 +154,28 @@
         <img alt="Vue logo" src="https://island-image.oss-cn-beijing.aliyuncs.com/banner/k4zb5lu_10.jpg" style="width: 100%" />
       </div>
       <router-link to="/home" @click="mobileDrawerStatus = false">
-        <el-menu-item index="1" style="color: #63acb5">
+        <el-menu-item index="1" style="color: var(--theme-secondary)">
           <el-icon><house /></el-icon>
           <div>首页</div>
         </el-menu-item>
       </router-link>
       <router-link :to="'/plate/0/page/1'" @click="mobileDrawerStatus = false">
-        <el-menu-item :index="'plate-' + 0" style="color: #63acb5">
+        <el-menu-item :index="'plate-' + 0" style="color: var(--theme-secondary)">
           <el-icon><guide /></el-icon>
           <div>时间线</div>
         </el-menu-item>
       </router-link>
       <el-sub-menu index="2">
         <template #title>
-          <el-icon style="color: #63acb5"><location /></el-icon>
-          <span style="color: #63acb5">板块</span>
+          <el-icon style="color: var(--theme-secondary)"><location /></el-icon>
+          <span style="color: var(--theme-secondary)">板块</span>
         </template>
         <div v-for="(item, index) in plateList" :key="index">
           <router-link
             :to="'/plate/' + item.id + '/page/1'"
             @click="mobileDrawerStatus = false"
           >
-            <el-menu-item :index="'plate-' + item.id" style="color: #63acb5">
+            <el-menu-item :index="'plate-' + item.id" style="color: var(--theme-secondary)">
               <el-icon><guide /></el-icon>
               <div>{{ item.name }}</div>
             </el-menu-item>
@@ -183,19 +183,19 @@
         </div>
       </el-sub-menu>
       <router-link to="/sageList" @click="mobileDrawerStatus = false">
-        <el-menu-item index="sageList" style="color: #63acb5">
+        <el-menu-item index="sageList" style="color: var(--theme-secondary)">
           <el-icon><location /></el-icon>
           <div>sage串展示</div>
         </el-menu-item>
       </router-link>
       <a href="http://gitea.islander.top" target="_blank">
-        <el-menu-item index="3" style="color: #63acb5">
+        <el-menu-item index="3" style="color: var(--theme-secondary)">
           <el-icon><location /></el-icon>
           <div>岛民hub</div>
         </el-menu-item>
       </a>
       <a href="https://github.com/A-islander/post-backup" target="_blank">
-        <el-menu-item index="3" style="color: #63acb5">
+        <el-menu-item index="3" style="color: var(--theme-secondary)">
           <el-icon><location /></el-icon>
           <div>串备份地址</div>
         </el-menu-item>
@@ -204,37 +204,37 @@
         href="https://docs.apipost.cn/preview/b58077f3ebc9caeb/6a197cc600cf6f5c"
         target="_blank"
       >
-        <el-menu-item index="4" style="color: #63acb5">
+        <el-menu-item index="4" style="color: var(--theme-secondary)">
           <el-icon><location /></el-icon>
           <div>接口文档</div>
         </el-menu-item>
       </a>
       <a href="https://www.nmbxd.com" target="_blank">
-        <el-menu-item index="8" style="color: #63acb5">
+        <el-menu-item index="8" style="color: var(--theme-secondary)">
           <el-icon><location /></el-icon>
           <div>x岛（三酱岛）</div>
         </el-menu-item>
       </a>
       <a href="https://www.naodong.fun" target="_blank">
-        <el-menu-item index="5" style="color: #63acb5">
+        <el-menu-item index="5" style="color: var(--theme-secondary)">
           <el-icon><location /></el-icon>
           <div>脑洞</div>
         </el-menu-item>
       </a>
       <a href="http://bog.ac" target="_blank">
-        <el-menu-item index="6" style="color: #63acb5">
+        <el-menu-item index="6" style="color: var(--theme-secondary)">
           <el-icon><location /></el-icon>
           <div>bog岛</div>
         </el-menu-item>
       </a>
       <a href="https://huanleegao.com/t" target="_blank">
-        <el-menu-item index="7" style="color: #63acb5">
+        <el-menu-item index="7" style="color: var(--theme-secondary)">
           <el-icon><location /></el-icon>
           <div>欢乐恶狗岛</div>
         </el-menu-item>
       </a>
       <a href="https://mszym.top/" target="_blank">
-        <el-menu-item index="7" style="color: #63acb5">
+        <el-menu-item index="7" style="color: var(--theme-secondary)">
           <el-icon><location /></el-icon>
           <div>钉幕石之音</div>
         </el-menu-item>
@@ -245,23 +245,28 @@
 
 <script lang="ts">
 import axios from "axios";
-import { provide, reactive, ref, toRefs, onMounted } from "vue";
+import { provide, reactive, ref, toRefs, onMounted, onUnmounted } from "vue";
 import store from "./store";
 import { Moon, Sunny } from '@element-plus/icons-vue';
 export default {
   setup() {
-    let width = document.body.clientWidth;
     let bodyStyle = ref("");
     let mobileStatus = ref(false);
     let mobileDrawerStatus = ref(false);
     let isDarkMode = ref(false);
 
-    if (width > 1024) {
-      mobileStatus.value = true;
-      bodyStyle = ref("body-container");
-    } else {
-      bodyStyle = ref("body-container-mobile");
-    }
+    let checkWidth = () => {
+      let width = document.body.clientWidth;
+      if (width > 1024) {
+        mobileStatus.value = true;
+        bodyStyle.value = "body-container";
+      } else {
+        mobileStatus.value = false;
+        bodyStyle.value = "body-container-mobile";
+      }
+    };
+    checkWidth();
+    window.addEventListener("resize", checkWidth);
     let cookieName = ref(store.getters.getName);
     if (cookieName.value == "" || cookieName.value == null) {
       cookieName.value = "获取饼干";
@@ -302,6 +307,10 @@ export default {
       const savedTheme = localStorage.getItem('theme') || 'light';
       isDarkMode.value = savedTheme === 'dark';
       handleThemeChange();
+    });
+
+    onUnmounted(() => {
+      window.removeEventListener("resize", checkWidth);
     });
 
     return {
@@ -347,11 +356,11 @@ body {
 
 .router-link-active {
   text-decoration: none;
-  color: black;
+  color: var(--text-primary);
 }
 a {
   text-decoration: none;
-  color: rgb(85, 54, 54);
+  color: var(--theme-secondary);
 }
 p {
   margin: 0 auto;
