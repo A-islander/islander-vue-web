@@ -22,7 +22,7 @@ let textRender = (str: String | undefined) => {
         nodeArr.push(
           h(
             "a",
-            { href: data[i], style: "color: #606266", target: "_blank" },
+            { href: data[i], style: "color: var(--theme-secondary)", target: "_blank" },
             "链接"
           )
         );
@@ -35,7 +35,7 @@ let textRender = (str: String | undefined) => {
               onclick: () => {
                 getPostNode(num);
               },
-              style: "color: #606266",
+              style: "color: var(--theme-secondary)",
             },
             data[i]+" "
           )

@@ -1,13 +1,13 @@
 <template>
-  <div style="border: 10px solid white">
+  <div style="border: 10px solid var(--bg-primary)">
     <el-breadcrumb separator="/">
       <el-breadcrumb-item :to="{ path: '/plate/' + plateData.id + '/page/1' }">
-        <div style="font-size: 20px; color: #63acb5; margin-bottom: 5px">
+        <div style="font-size: 20px; color: var(--theme-secondary); margin-bottom: 5px">
           {{ plateData.name }}
         </div>
       </el-breadcrumb-item>
       <el-breadcrumb-item>
-        <div style="font-size: 20px; color: #63acb5; margin-bottom: 5px">
+        <div style="font-size: 20px; color: var(--theme-secondary); margin-bottom: 5px">
           No.{{ postId }}
         </div>
       </el-breadcrumb-item>
@@ -23,8 +23,8 @@
     >
     </el-input>
     <el-row>
-      <el-col :span="12">
-        <div style="text-align: left">
+      <el-col :span="16">
+        <div style="text-align: left; display: flex; align-items: center; gap: 8px">
           <el-upload
             class="upload-demo"
             action="https://forum-api.islander.top/img/upload"
@@ -39,21 +39,28 @@
             :limit="5"
             ref="upload"
           >
-            <el-button type="primary" color="#63acb5">
+            <el-button type="primary" color="var(--theme-primary)">
               <el-icon><film /></el-icon>
             </el-button>
             <template #tip>
-              <div class="el-upload__tip">图片大小需小于500kb。</div>
+              <div class="el-upload__tip">图片大小需小于20MB。</div>
             </template>
           </el-upload>
+          <VideoUpload
+            action="https://forum-api.islander.top/img/upload"
+            :headers="{ Authorization: authToken }"
+            :max-size="20"
+            @success="getVideoUploadInfo"
+            @remove="delVideoUploadInfo"
+          />
         </div>
       </el-col>
-      <el-col :span="12">
+      <el-col :span="8">
         <div style="text-align: right">
           <el-button-group>
             <el-button
               type="primary"
-              color="#63acb5"
+              color="var(--theme-primary)"
               @click="drawInfo.status = true"
             >
               (`ヮ´ )
@@ -63,7 +70,7 @@
               @click="
                 replyForumPost(postId, replyInput.value, replyInput.mediaUrl)
               "
-              color="#63acb5"
+              color="var(--theme-primary)"
               :loading="postingStatus"
             >
               回复
@@ -77,7 +84,7 @@
     <div
       v-for="(item, index) in res.list"
       :key="index"
-      style="border: 10px solid white"
+      style="border: 10px solid var(--bg-primary)"
       v-loading="loadingStatus"
     >
       <PostNode :postNode="item" :userId="userId">
@@ -106,7 +113,7 @@
     :size="drawInfo.size"
   >
     <template #title>
-      <span style="color: #63acb5"> 选择你的颜文字酱！ </span>
+      <span style="color: var(--theme-secondary)"> 选择你的颜文字酱！ </span>
     </template>
     <template #default>
       <el-row style="text-align: center">
@@ -117,7 +124,7 @@
           :key="index"
           style="height: 50px"
         >
-          <el-button type="text" style="color: #63acb5">
+          <el-button type="text" style="color: var(--theme-secondary)">
             {{ item }}
           </el-button>
         </el-col>
@@ -131,6 +138,7 @@ import { defineComponent, ref, reactive, watch } from "vue";
 import { useRoute } from "vue-router";
 import PostNode from "../components/PostNode.vue";
 import PostNodeHead from "../components/PostNodeHead.vue";
+import VideoUpload from "../components/VideoUpload.vue";
 import store from "../store";
 import emoji from "../assets/emoji";
 import { ElMessage } from "element-plus";
@@ -139,6 +147,7 @@ export default defineComponent({
   components: {
     PostNode,
     PostNodeHead,
+    VideoUpload,
   },
   setup() {
     let postId = ref();
@@ -176,7 +185,7 @@ export default defineComponent({
     };
     let replyInput = reactive({
       value: getInputBuff(Number(postId.value)),
-      mediaUrl: [] as Array<{ id: string; url: string; thumbnailUrl: string }>,
+      mediaUrl: [] as Array<{ id: string; url: string; thumbnailUrl: string; type?: string }>,
     });
     let replyAdd = (str: string) => {
       let input = document.getElementById("reply-input");
@@ -286,6 +295,16 @@ export default defineComponent({
         }
       }
     };
+    let getVideoUploadInfo = (mediaItem: { id: string; url: string; thumbnailUrl: string; type: string }) => {
+      replyInput.mediaUrl.push(mediaItem);
+    };
+    let delVideoUploadInfo = () => {
+      for (let i = replyInput.mediaUrl.length - 1; i >= 0; i--) {
+        if (replyInput.mediaUrl[i].type === "video") {
+          replyInput.mediaUrl.splice(i, 1);
+        }
+      }
+    };
 
     getPost(postId.value, pageRes.page - 1, pageRes.size);
     watch(pageRes, () => {
@@ -330,7 +349,7 @@ export default defineComponent({
 
 <style>
 /* Post页面头部样式 */
-div[style*="border: 10px solid white"] {
+div[style*="border: 10px solid var(--bg-primary)"] {
   border: 10px solid var(--bg-header) !important;
   background-color: var(--bg-secondary);
   /* padding: 10px; */
@@ -346,34 +365,39 @@ div[style*="border: 10px solid white"] {
 }
 
 /* 标题样式 */
-div[style*="font-size: 20px; color: #63acb5"] {
+div[style*="font-size: 20px; color: var(--theme-secondary)"] {
   font-size: 20px;
-  color: var(--text-primary) !important;
+  color: var(--theme-secondary) !important;
   margin-bottom: 5px;
 }
 
 /* 输入框样式 */
 .el-textarea__inner {
-  background-color: var(--bg-primary);
-  border-color: var(--border-primary);
-  color: var(--text-primary);
+  background-color: var(--bg-primary) !important;
+  border-color: var(--border-primary) !important;
+  box-shadow: none !important;
+  color: var(--text-primary) !important;
+}
+
+.el-textarea__inner:focus {
+  box-shadow: 0 0 0 1px var(--theme-primary) inset !important;
 }
 
 .el-textarea__inner::placeholder {
-  color: var(--text-tertiary);
+  color: var(--text-tertiary) !important;
 }
 
 /* 按钮样式 */
 .el-button--primary {
-  background-color: var(--theme-primary);
-  border-color: var(--theme-primary);
-  color: var(--text-inverse);
+  background-color: var(--theme-primary) !important;
+  border-color: var(--theme-primary) !important;
+  color: var(--text-inverse) !important;
 }
 
 .el-button--default {
-  background-color: var(--bg-tertiary);
-  border-color: var(--border-primary);
-  color: var(--text-primary);
+  background-color: var(--bg-tertiary) !important;
+  border-color: var(--border-primary) !important;
+  color: var(--text-primary) !important;
 }
 
 /* 上传组件样式 */
@@ -382,26 +406,26 @@ div[style*="font-size: 20px; color: #63acb5"] {
 }
 
 .el-upload-list {
-  background-color: var(--bg-primary);
-  border: 1px solid var(--border-primary);
+  background-color: var(--bg-primary) !important;
+  border: 1px solid var(--border-primary) !important;
 }
 
 .el-upload-list__item {
-  background-color: var(--bg-tertiary);
-  color: var(--text-primary);
-  border: 1px solid var(--border-primary);
+  background-color: var(--bg-tertiary) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-primary) !important;
 }
 
 /* 卡片样式 */
 .el-card {
-  background-color: var(--bg-tertiary);
-  border-color: var(--border-primary);
+  background-color: var(--bg-tertiary) !important;
+  border-color: var(--border-primary) !important;
 }
 
 .el-card__header {
-  background-color: var(--bg-secondary);
-  border-bottom-color: var(--border-primary);
-  color: var(--text-primary);
+  background-color: var(--bg-secondary) !important;
+  border-bottom-color: var(--border-primary) !important;
+  color: var(--text-primary) !important;
 }
 
 /* 标签页样式 */
@@ -436,44 +460,44 @@ div[style*="font-size: 20px; color: #63acb5"] {
 }
 
 .el-pagination .el-pager li {
-  background-color: var(--bg-tertiary);
-  color: var(--text-primary);
-  border: 1px solid var(--border-primary);
+  background-color: var(--bg-tertiary) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-primary) !important;
 }
 
 .el-pagination .el-pager li.active {
-  background-color: var(--theme-primary);
-  color: var(--text-inverse);
+  background-color: var(--theme-primary) !important;
+  color: var(--text-inverse) !important;
 }
 
 .el-pagination button {
-  background-color: var(--bg-tertiary);
-  color: var(--text-primary);
-  border: 1px solid var(--border-primary);
+  background-color: var(--bg-tertiary) !important;
+  color: var(--text-primary) !important;
+  border: 1px solid var(--border-primary) !important;
 }
 
 /* 消息提示框样式 */
 .el-message {
-  background-color: var(--bg-tertiary);
-  border-color: var(--border-primary);
-  color: var(--text-primary);
+  background-color: var(--bg-tertiary) !important;
+  border-color: var(--border-primary) !important;
+  color: var(--text-primary) !important;
 }
 
 .el-message-box {
-  background-color: var(--bg-tertiary);
-  border-color: var(--border-primary);
-  color: var(--text-primary);
+  background-color: var(--bg-tertiary) !important;
+  border-color: var(--border-primary) !important;
+  color: var(--text-primary) !important;
 }
 
 .el-message-box__header {
-  border-bottom-color: var(--border-primary);
+  border-bottom-color: var(--border-primary) !important;
 }
 
 .el-message-box__title {
-  color: var(--text-primary);
+  color: var(--text-primary) !important;
 }
 
 .el-message-box__content {
-  color: var(--text-secondary);
+  color: var(--text-secondary) !important;
 }
 </style>

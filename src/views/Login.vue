@@ -9,7 +9,7 @@
         @click="clearInputBuff()"
         size="small"
         type="primary"
-        color="#63acb5"
+        color="var(--theme-primary)"
       >
         清除草稿
       </el-button>
