@@ -24,10 +24,11 @@
             class="upload-demo"
             action="https://forum-api.islander.top/img/upload"
             :headers="{ Authorization: authToken }"
+            accept="image/*,video/*"
             multiple
             :on-success="
-              (response: any) => {
-                getUploadInfo(response);
+              (response: any, file: any) => {
+                getUploadInfo(response, file);
               }
             "
             :on-remove="delUploadInfo"
@@ -38,16 +39,9 @@
               <el-icon><film /></el-icon>
             </el-button>
             <template #tip>
-              <div class="el-upload__tip">图片大小需小于20MB。</div>
+              <div class="el-upload__tip">图片/视频大小需小于20MB。</div>
             </template>
           </el-upload>
-          <VideoUpload
-            action="https://forum-api.islander.top/img/upload"
-            :headers="{ Authorization: authToken }"
-            :max-size="20"
-            @success="getVideoUploadInfo"
-            @remove="delVideoUploadInfo"
-          />
         </div>
       </el-col>
       <el-col :span="8">
@@ -145,7 +139,6 @@ import { defineComponent, onUpdated, reactive, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import PostNode from "../components/PostNode.vue";
 import PostNodeHead from "../components/PostNodeHead.vue";
-import VideoUpload from "../components/VideoUpload.vue";
 import store from "../store";
 import emoji from "../assets/emoji";
 import { ElMessage } from "element-plus";
@@ -155,7 +148,6 @@ export default defineComponent({
   components: {
     PostNode,
     PostNodeHead,
-    VideoUpload,
   },
   setup() {
     let drawInfo = reactive({
@@ -324,18 +316,21 @@ export default defineComponent({
         alert("去选一下板块吧");
       }
     };
-    let getUploadInfo = (response: any) => {
+    let getUploadInfo = (response: any, file: any) => {
+      let type = file.raw.type.startsWith("video/") ? "video" : "image";
       if (response.data.success === true) {
         postInput.mediaUrl.push({
           id: response.data.RequestId,
           url: response.data.data.url,
           thumbnailUrl: response.data.data.url,
+          type: type,
         });
       } else {
         postInput.mediaUrl.push({
           id: response.data.RequestId,
           url: response.data.images,
           thumbnailUrl: response.data.images,
+          type: type,
         });
       }
     };
@@ -345,16 +340,6 @@ export default defineComponent({
           if (file.response.data.RequestId === postInput.mediaUrl[i].id) {
             postInput.mediaUrl.splice(i, 1);
           }
-        }
-      }
-    };
-    let getVideoUploadInfo = (mediaItem: { id: string; url: string; thumbnailUrl: string; type: string }) => {
-      postInput.mediaUrl.push(mediaItem);
-    };
-    let delVideoUploadInfo = () => {
-      for (let i = postInput.mediaUrl.length - 1; i >= 0; i--) {
-        if (postInput.mediaUrl[i].type === "video") {
-          postInput.mediaUrl.splice(i, 1);
         }
       }
     };
@@ -394,11 +379,7 @@ export default defineComponent({
     let userId = ref(store.getters.getUserId);
     let authToken = store.getters.getAuthToken;
     const upload: any = ref(null);
-    let load = () => {
-      console.log("load");
-    };
     return {
-      load,
       loadingStatus,
       upload,
       authToken,
