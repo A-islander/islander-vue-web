@@ -107,8 +107,7 @@ export default defineComponent({
     token.value = store.getters.getAuthToken;
     let inputToken = ref(token.value);
     let getUserToken = () => {
-      // 注册饼干
-      axios.defaults.baseURL = "https://user-api.islander.top/";
+      // 注册饼干（后端单体化后 user/* 与 forum/* 同域，无需切换 baseURL）
       axios.get("user/register").then((response) => {
         store.commit("setAuthToken", response.data.data.token);
         token.value = response.data.data.token;
@@ -120,11 +119,9 @@ export default defineComponent({
           message: "饼干获取成功",
         });
       });
-      axios.defaults.baseURL = "https://forum-api.islander.top/";
     };
     let getUserInfo = () => {
-      // 获取用户信息
-      axios.defaults.baseURL = "https://user-api.islander.top/";
+      // 获取用户信息（同域，无需切换 baseURL）
       axios.defaults.headers.common["Authorization"] = token.value;
       axios.get("user/get").then((response) => {
         if (response.data.code != 200) {
@@ -144,7 +141,6 @@ export default defineComponent({
           tokenStatus.value = true;
         }
       });
-      axios.defaults.baseURL = "https://forum-api.islander.top/";
     };
     let getUserPostList = (page: number, size: number) => {
       axios.defaults.headers.common["Authorization"] = token.value;
