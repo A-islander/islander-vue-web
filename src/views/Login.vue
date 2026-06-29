@@ -49,12 +49,7 @@
       <br />
       <PostNode :postNode="item" :userId="res.id">
         <template #post-head>
-          <div
-            @click="
-              if (item.followId !== 0) gotoPost(item.followId);
-              else gotoPost(item.id);
-            "
-          >
+          <div @click="gotoPost(item)">
             <PostNodeHead :postNode="item" />
           </div>
         </template>
@@ -173,7 +168,7 @@ export default defineComponent({
         });
     };
     let router = useRouter();
-    let gotoPost = (postId: number) => {
+    let gotoPost = (item: any) => {
       ElMessageBox.confirm("确定要查看原串吗?", "查看原串", {
         confirmButtonText: "OK",
         cancelButtonText: "Cancel",
@@ -184,7 +179,26 @@ export default defineComponent({
             type: "success",
             message: "到达原串",
           });
-          router.push("/post/" + postId + "/page/1");
+          // 回复：先查它所在页号，跳转并带 replyId 让详情页滚动定位到该楼层
+          if (item.followId !== 0) {
+            axios
+              .get("forum/postPage", {
+                params: { postId: item.followId, replyId: item.id, size: 20 },
+              })
+              .then((response) => {
+                const page = response.data.data.page;
+                router.push(
+                  "/post/" + item.followId + "/page/" + page + "?replyId=" + item.id
+                );
+              })
+              .catch(() => {
+                // 接口失败（如该回复已被删/sage）降级跳第1页
+                router.push("/post/" + item.followId + "/page/1");
+              });
+          } else {
+            // 主帖：跳第1页顶部
+            router.push("/post/" + item.id + "/page/1");
+          }
         })
         .catch(() => {
           ElMessage({

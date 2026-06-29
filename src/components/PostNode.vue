@@ -1,5 +1,5 @@
 <template>
-  <div id="post-node-contanier">
+  <div :id="'post-node-' + postNode.id" class="post-node-contanier">
     <el-card class="box-card" style="">
       <template #header>
         <slot name="post-head">
@@ -281,7 +281,7 @@ export default defineComponent({
 });
 </script>
 <style>
-#post-node-contanier {
+.post-node-contanier {
   background-color: var(--bg-tertiary) !important;
   border-radius: 8px;
 }
@@ -310,12 +310,12 @@ export default defineComponent({
   color: var(--text-primary) !important;
 }
 
-#post-node-contanier div.card-header {
+.post-node-contanier div.card-header {
   font-size: 10px;
   color: var(--theme-secondary);
 }
 
-#post-node-contanier div.card-reply {
+.post-node-contanier div.card-reply {
   font-size: 10px;
   color: var(--text-primary);
   margin-bottom: 5px;

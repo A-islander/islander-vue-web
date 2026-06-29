@@ -128,7 +128,7 @@
 </template>
 <script lang="ts">
 import axios from "axios";
-import { defineComponent, ref, reactive, watch } from "vue";
+import { defineComponent, ref, reactive, watch, nextTick } from "vue";
 import { useRoute } from "vue-router";
 import PostNode from "../components/PostNode.vue";
 import PostNodeHead from "../components/PostNodeHead.vue";
@@ -217,6 +217,24 @@ export default defineComponent({
     };
     pageRes.page = Number(route.params.page);
     let loadingStatus = ref(false);
+    // 待滚动定位的回复 id（从路由 query ?replyId= 读，定位一次后置 null）
+    let pendingReplyId = ref<string | null>(
+      (route.query.replyId as string) || null
+    );
+    let scrollToReply = () => {
+      if (pendingReplyId.value == null) {
+        window.scrollTo(0, 0);
+        return;
+      }
+      const el = document.getElementById("post-node-" + pendingReplyId.value);
+      if (el) {
+        // 顶部有 el-affix 固定栏遮挡，留出 80px 偏移让目标楼层完整露出
+        const y = el.getBoundingClientRect().top + window.scrollY - 80;
+        window.scrollTo({ top: y, behavior: "auto" });
+      }
+      // 无论是否找到都清空，只定位一次
+      pendingReplyId.value = null;
+    };
     let getPost = (postId: number, page: number, size: number) => {
       loadingStatus.value = true;
       axios
@@ -224,7 +242,12 @@ export default defineComponent({
         .then((response) => {
           res.list = response.data.data.list;
           res.count = response.data.data.count;
-          window.scrollTo(0, 0);
+          // 查询时再兜底读一次 route.query.replyId（处理 hash 模式 query 解析延迟）
+          if (pendingReplyId.value == null && route.query.replyId) {
+            pendingReplyId.value = route.query.replyId as string;
+          }
+          // 有待定位回复则滚到该楼层，否则回顶
+          nextTick(scrollToReply);
           getPlate();
           loadingStatus.value = false;
         })
@@ -298,6 +321,16 @@ export default defineComponent({
       getPost(postId.value, pageRes.page - 1, pageRes.size);
       updateUrl(pageRes.page);
     });
+    // 路由变化（从历史发帖跳转过来、同组件复用）：重新读 postId/page/replyId 并拉数据
+    watch(
+      () => [route.params.postId, route.params.page],
+      () => {
+        postId.value = route.params.postId;
+        pageRes.page = Number(route.params.page);
+        pendingReplyId.value = (route.query.replyId as string) || null;
+        getPost(postId.value, pageRes.page - 1, pageRes.size);
+      }
+    );
     let updateUrl = (page: number) => {
       var url = window.location.href;
       var arr = url.split("/");
