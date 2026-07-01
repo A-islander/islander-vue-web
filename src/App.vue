@@ -268,7 +268,14 @@ export default {
     checkWidth();
     window.addEventListener("resize", checkWidth);
     let cookieName = ref(store.getters.getName);
-    if (cookieName.value == "" || cookieName.value == null) {
+    // 兜底判空：同时挡住空串、null，以及 localStorage 里可能被污染写入的
+    // 字符串 "undefined" / "null"（脏值防御，避免左上角渲染出 "undefine" 之类）。
+    if (
+      cookieName.value == "" ||
+      cookieName.value == null ||
+      cookieName.value === "undefined" ||
+      cookieName.value === "null"
+    ) {
       cookieName.value = "获取饼干";
     }
     let updateCookieName = (name: string) => {
@@ -371,15 +378,11 @@ p {
 }
 
 .theme-toggle {
-  position: absolute;
-  right: 20px;
-  top: 50%;
-  transform: translateY(-50%);
+  /* 用 margin-left:auto 推到水平菜单最右，让它正常参与 flex 布局占位，
+     不再绝对定位遮挡左侧的「获取饼干」文字。 */
+  margin-left: auto;
+  display: flex;
+  align-items: center;
   cursor: pointer;
-  z-index: 1000;
-}
-
-.el-menu-demo {
-  position: relative;
 }
 </style>

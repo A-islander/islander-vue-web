@@ -55,8 +55,11 @@ export default createStore({
       localStorage.setItem("token", token)
     },
     setName: (state, name: string) => {
-      state.name = name
-      localStorage.setItem("name", name)
+      // 写入侧防御：过滤 undefined/null/空，避免把 "undefined" 这类脏值
+      // 持久化进 localStorage（user/get 字段大小写不匹配时曾踩过此坑）。
+      const safe = (name && name !== "undefined" && name !== "null") ? name : ""
+      state.name = safe
+      localStorage.setItem("name", safe)
     },
     setUserId: (state, userId: number) => {
       state.userId = Number(userId)

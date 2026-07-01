@@ -84,8 +84,8 @@ export default defineComponent({
   },
   setup() {
     let userPostList = reactive({
-      list: Object,
-      count: Number,
+      list: [] as any[],
+      count: 0,
     });
     let updateCookieName: any = inject("updateCookieName");
     let tokenStatus = ref(false);
@@ -127,8 +127,10 @@ export default defineComponent({
             message: "无此饼干",
           });
         } else {
-          res.name = response.data.data.name;
-          res.id = response.data.data.id;
+          // 后端 user/get 返回字段为大写 Name/Id（Go struct json tag），
+          // 用 || 双兜底兼容大小写，避免取到 undefined 写进 localStorage。
+          res.name = response.data.data.name || response.data.data.Name;
+          res.id = response.data.data.id || response.data.data.Id;
           store.commit("setAuthToken", token.value);
           store.commit("setName", res.name);
           store.commit("setUserId", res.id);

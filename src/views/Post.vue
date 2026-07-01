@@ -228,9 +228,14 @@ export default defineComponent({
       }
       const el = document.getElementById("post-node-" + pendingReplyId.value);
       if (el) {
-        // 顶部有 el-affix 固定栏遮挡，留出 80px 偏移让目标楼层完整露出
+        // 先瞬移到顶部，再 smooth 平滑滚动到目标楼层，呈现「从顶部滚下去」的可视过程。
+        // 顶部有 el-affix 固定栏遮挡，留出 80px 偏移让目标楼层完整露出。
         const y = el.getBoundingClientRect().top + window.scrollY - 80;
-        window.scrollTo({ top: y, behavior: "auto" });
+        window.scrollTo(0, 0);
+        // 下一帧再触发 smooth，确保浏览器已记录顶部位置，滚动动画从顶开始。
+        requestAnimationFrame(() => {
+          window.scrollTo({ top: y, behavior: "smooth" });
+        });
       }
       // 无论是否找到都清空，只定位一次
       pendingReplyId.value = null;
