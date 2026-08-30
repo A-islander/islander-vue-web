@@ -1,0 +1,528 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type { Appearance, BarEvent, Recipe } from './types'
+
+const props = defineProps<{
+  cue: BarEvent | null
+  recipe: Recipe | null
+  appearance: Appearance | null
+}>()
+
+const canvas = ref<HTMLCanvasElement | null>(null)
+let context: CanvasRenderingContext2D | null = null
+let frame = 0
+let startedAt = performance.now()
+let actionStartedAt = 0
+let actionDuration = 1200
+let action = 'idle'
+let ingredientType = 0
+let raf = 0
+
+const P = {
+  ink: '#07141c', ink2: '#102631', sea: '#174456', sea2: '#1d6071', foam: '#8cc8c2',
+  rain: '#438091', wall: '#17242a', wall2: '#27353a', wood0: '#261719', wood1: '#4d2927',
+  wood2: '#76422f', wood3: '#a6673f', brass0: '#76502e', brass1: '#c08a48', lamp: '#f0bd67',
+  skin0: '#713b32', skin1: '#c8795e', skin2: '#efaa7b', hair0: '#0b526c', hair1: '#218da9', hair2: '#71d6d8',
+  apron0: '#173846', apron1: '#236175', apron2: '#4992a0', coral: '#d85e4a', white: '#e9dfc8',
+  blue0: '#075b8e', blue1: '#0a9ed0', blue2: '#65d7dd', tail0: '#075b73', tail1: '#1595a3', tail2: '#74d8ce', honey: '#d8952e', green: '#5b9b62',
+}
+
+// Set this to false to restore the recorded clean, flat-color baseline.
+const COLOR_DITHER_ENABLED = true
+// Set only this switch to false to keep the environment texture but restore the recorded clean character.
+const CHARACTER_DITHER_ENABLED = false
+const BAYER_4 = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
+]
+
+const recipes: Record<number, { liquid: string; accent: string }> = {
+  1: { liquid: '#e68a4d', accent: '#f4c16c' },
+  2: { liquid: P.blue1, accent: P.blue2 },
+  3: { liquid: '#57a66a', accent: '#9bd27b' },
+  4: { liquid: '#e3a234', accent: '#f5d26a' },
+  5: { liquid: '#a85c32', accent: '#e3a04e' },
+}
+
+function rect(x: number, y: number, w: number, h: number, color: string) {
+  if (!context) return
+  context.fillStyle = color
+  context.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h))
+}
+
+function ditherRect(x: number, y: number, w: number, h: number, color: string, density: number, phaseX = 0, phaseY = 0) {
+  if (!COLOR_DITHER_ENABLED || !context) return
+  context.fillStyle = color
+  context.beginPath()
+  for (let py = 0; py < h; py++) {
+    for (let px = 0; px < w; px++) {
+      if (BAYER_4[(py + phaseY) & 3][(px + phaseX) & 3] < density) {
+        context.rect(x + px, y + py, 1, 1)
+      }
+    }
+  }
+  context.fill()
+}
+
+function characterDitherRect(x: number, y: number, w: number, h: number, color: string, density: number, phaseX = 0, phaseY = 0) {
+  if (!CHARACTER_DITHER_ENABLED) return
+  ditherRect(x, y, w, h, color, density, phaseX, phaseY)
+}
+
+function pixelText(text: string, x: number, y: number, color = P.white, align: CanvasTextAlign = 'left') {
+  if (!context) return
+  context.font = '7px monospace'
+  context.textAlign = align
+  context.textBaseline = 'top'
+  context.fillStyle = P.ink
+  context.fillText(text, x + 1, y + 1)
+  context.fillStyle = color
+  context.fillText(text, x, y)
+}
+
+function drawWindow(t: number) {
+  rect(8, 8, 111, 82, P.ink)
+  rect(11, 11, 105, 76, P.ink2)
+  rect(12, 12, 103, 45, '#0d2631')
+  rect(12, 57, 103, 29, P.sea)
+  rect(12, 64, 103, 4, P.sea2)
+  rect(12, 76, 103, 2, '#286b77')
+  ditherRect(12, 12, 103, 45, P.sea, 1, 1)
+  ditherRect(12, 57, 103, 29, '#286b77', 3, 0, 1)
+  for (let x = 12; x < 115; x += 13) {
+    const wave = Math.round(Math.sin(t * .002 + x) * 2)
+    rect(x, 62 + wave, 8, 1, P.foam)
+  }
+  // Lighthouse and its stepped beam.
+  rect(72, 42, 7, 22, '#c7bba2')
+  rect(70, 40, 11, 3, P.ink)
+  rect(73, 37, 5, 4, P.lamp)
+  rect(74, 33, 3, 4, P.ink)
+  const beam = (Math.sin(t * .0008) + 1) / 2
+  if (context) {
+    context.globalAlpha = .11
+    context.fillStyle = P.lamp
+    context.beginPath()
+    context.moveTo(76, 39)
+    context.lineTo(12 + beam * 50, 17)
+    context.lineTo(12 + beam * 63, 34)
+    context.fill()
+    context.globalAlpha = 1
+  }
+  rect(48, 8, 3, 82, P.ink)
+  rect(8, 49, 111, 3, P.ink)
+  rect(9, 9, 108, 2, P.wood2)
+  // Rain uses only single-pixel diagonal marks.
+  for (let i = 0; i < 30; i++) {
+    const x = 13 + ((i * 37 + Math.floor(t / 46) * 2) % 100)
+    const y = 13 + ((i * 23 + Math.floor(t / 26) * 3) % 70)
+    rect(x, y, 1, 3, P.rain)
+    rect(x - 1, y + 3, 1, 1, P.rain)
+  }
+}
+
+function bottle(x: number, y: number, color: string, label = P.white, h = 22) {
+  rect(x + 3, y, 4, 4, P.ink)
+  rect(x + 2, y + 4, 6, 3, color)
+  rect(x, y + 7, 10, h - 7, P.ink)
+  rect(x + 1, y + 8, 8, h - 9, color)
+  rect(x + 2, y + 13, 6, 5, label)
+  rect(x + 3, y + 14, 4, 3, P.ink2)
+  rect(x + 2, y + 8, 1, 4, P.white)
+}
+
+function drawBackBar() {
+  rect(121, 0, 199, 105, P.wall)
+  rect(126, 8, 184, 78, P.wall2)
+  rect(130, 12, 176, 70, '#1b2529')
+  ditherRect(130, 12, 176, 70, P.wall2, 2, 2, 1)
+  rect(132, 36, 172, 3, P.wood2)
+  rect(132, 70, 172, 3, P.wood2)
+  bottle(138, 15, '#87512f')
+  bottle(154, 12, P.blue1, P.blue2, 25)
+  bottle(171, 17, '#486f50')
+  bottle(281, 13, '#9d6534', P.honey, 24)
+  bottle(263, 17, '#7b3340')
+  bottle(246, 12, '#d7d0af', P.blue2, 25)
+  bottle(134, 44, '#c59537', P.honey, 25)
+  bottle(151, 48, '#627b48')
+  bottle(281, 46, '#694331', P.white, 24)
+  bottle(263, 43, '#7aa2a3', P.white, 27)
+  rect(214, 17, 20, 16, P.ink)
+  rect(216, 19, 16, 12, '#aa7741')
+  rect(220, 21, 8, 1, P.white)
+  rect(220, 25, 9, 1, P.white)
+  rect(220, 29, 6, 1, P.white)
+  rect(129, 84, 180, 3, P.wood0)
+  rect(124, 87, 190, 18, P.wood1)
+  for (let x = 130; x < 310; x += 22) rect(x, 91, 15, 2, P.wood2)
+}
+
+function drawBartender(t: number) {
+  const elapsed = Math.max(0, t - actionStartedAt)
+  const progress = Math.min(1, elapsed / actionDuration)
+  const shaking = action === 'shake'
+  const stirring = action === 'stir' || action === 'muddle'
+  const layering = action === 'layer'
+  const pouring = action === 'ingredient'
+  const serving = action === 'serve'
+  // A mermaid's body keeps a slow buoyant rise and fall through every bar action.
+  const bob = Math.round(Math.sin(t * .0021 + .45) * 2)
+  const shakeX = shaking ? Math.round(Math.sin(t * .035) * 3) : 0
+  const bx = 205 + shakeX
+  const by = 42 + bob
+
+  // Fox ears: stepped silhouettes keep the ears sharp at 320×180.
+  rect(bx - 16, by - 5, 5, 7, P.hair0)
+  rect(bx - 14, by - 10, 5, 9, P.hair0)
+  rect(bx - 11, by - 6, 4, 7, P.hair1)
+  rect(bx - 12, by - 7, 2, 4, P.coral)
+  rect(bx + 10, by - 5, 5, 7, P.hair0)
+  rect(bx + 8, by - 10, 5, 9, P.hair0)
+  rect(bx + 6, by - 6, 4, 7, P.hair1)
+  rect(bx + 9, by - 7, 2, 4, P.coral)
+
+  // Water-blue long hair, with a stepped oval crown instead of a square cap.
+  rect(bx - 10, by + 1, 21, 3, P.hair0)
+  rect(bx - 14, by + 3, 29, 4, P.hair0)
+  rect(bx - 17, by + 6, 35, 41, P.hair0)
+  rect(bx - 20, by + 13, 7, 59, P.hair1)
+  rect(bx - 18, by + 45, 5, 33, P.hair2)
+  rect(bx + 14, by + 12, 8, 61, P.hair1)
+  rect(bx + 17, by + 43, 5, 35, P.hair2)
+  rect(bx - 14, by + 58, 4, 17, P.hair0)
+  rect(bx + 11, by + 57, 4, 20, P.hair0)
+  // Hair carries the richest character dithering, anchored to bx/by so it never crawls while she moves.
+  characterDitherRect(bx - 15, by + 7, 31, 38, P.hair1, 2, 1, 2)
+  characterDitherRect(bx - 20, by + 14, 7, 57, P.hair2, 2, 3, 1)
+  characterDitherRect(bx + 14, by + 13, 8, 58, P.hair2, 2, 0, 2)
+  // A softly tapered oval face: rounded cheeks and a wider, curved chin.
+  rect(bx - 10, by + 8, 22, 3, P.skin1)
+  rect(bx - 12, by + 11, 26, 5, P.skin1)
+  rect(bx - 13, by + 16, 28, 8, P.skin1)
+  rect(bx - 12, by + 24, 26, 6, P.skin1)
+  rect(bx - 10, by + 30, 22, 5, P.skin1)
+  rect(bx - 6, by + 35, 14, 3, P.skin1)
+  rect(bx - 4, by + 38, 10, 1, P.skin1)
+  rect(bx - 8, by + 10, 18, 3, P.skin2)
+  rect(bx - 10, by + 13, 22, 5, P.skin2)
+  rect(bx - 11, by + 18, 24, 6, P.skin2)
+  rect(bx - 10, by + 24, 22, 6, P.skin2)
+  rect(bx - 8, by + 30, 18, 4, P.skin2)
+  rect(bx - 5, by + 34, 12, 3, P.skin2)
+  rect(bx - 3, by + 37, 8, 1, P.skin2)
+  // Sparse cheek-edge pixels add warmth without dirtying the eyes, mouth or forehead.
+  characterDitherRect(bx - 11, by + 23, 4, 10, P.skin1, 1, 1, 0)
+  characterDitherRect(bx + 8, by + 24, 4, 8, P.skin1, 1, 3, 2)
+  // Rounded crown and arched fringe soften both the scalp and forehead silhouette.
+  rect(bx - 9, by + 1, 18, 2, P.hair1)
+  rect(bx - 12, by + 3, 24, 3, P.hair1)
+  rect(bx - 15, by + 6, 30, 4, P.hair0)
+  rect(bx - 13, by + 9, 6, 8, P.hair0)
+  rect(bx - 8, by + 8, 7, 5, P.hair1)
+  rect(bx - 2, by + 7, 8, 4, P.hair1)
+  rect(bx + 6, by + 8, 8, 7, P.hair0)
+  rect(bx - 7, by + 3, 13, 2, P.hair2)
+  characterDitherRect(bx - 12, by + 4, 24, 6, P.hair2, 2, 2, 1)
+  // Tapered side locks echo the jaw instead of boxing it in.
+  rect(bx - 13, by + 20, 3, 8, P.hair1)
+  rect(bx - 11, by + 28, 3, 5, P.hair1)
+  rect(bx + 12, by + 19, 3, 9, P.hair0)
+  rect(bx + 10, by + 28, 3, 5, P.hair1)
+  // Coral island-shaped hair clip.
+  rect(bx + 10, by + 6, 5, 3, P.coral)
+  rect(bx + 12, by + 4, 2, 2, P.coral)
+
+  const blink = Math.floor(t / 2700) % 5 === 4 && (t % 2700) < 130
+  if (blink) {
+    rect(bx - 7, by + 20, 5, 1, P.hair0)
+    rect(bx + 5, by + 20, 5, 1, P.hair0)
+  } else {
+    rect(bx - 7, by + 18, 4, 4, P.white)
+    rect(bx + 6, by + 18, 4, 4, P.white)
+    rect(bx - 5, by + 19, 2, 3, P.ink)
+    rect(bx + 6, by + 19, 2, 3, P.ink)
+    rect(bx - 8, by + 17, 2, 1, P.hair0)
+    rect(bx + 10, by + 17, 2, 1, P.hair0)
+  }
+  rect(bx - 1, by + 25, 5, 1, P.skin0)
+  if (action === 'talk') {
+    rect(bx, by + 27, 4, 2, P.ink)
+    rect(bx + 1, by + 28, 2, 1, P.coral)
+  } else {
+    rect(bx, by + 27, 4, 1, P.skin0)
+  }
+  // Slender neck connects the pointed chin to the sailor collar.
+  rect(bx - 3, by + 36, 8, 5, P.skin1)
+  rect(bx - 2, by + 36, 6, 5, P.skin2)
+
+  // Shirt, sailor collar, weatherproof apron.
+  rect(bx - 18, by + 37, 38, 51, P.apron0)
+  rect(bx - 14, by + 37, 30, 9, P.white)
+  rect(bx - 9, by + 39, 20, 6, P.apron2)
+  rect(bx - 14, by + 47, 30, 41, P.apron1)
+  rect(bx - 11, by + 51, 24, 34, P.apron0)
+  rect(bx - 10, by + 54, 22, 3, P.apron2)
+  characterDitherRect(bx - 10, by + 58, 22, 25, P.apron1, 1, 2, 3)
+  // Shell clasp and tapered waist reinforce the feminine sailor silhouette.
+  rect(bx - 4, by + 45, 9, 3, P.coral)
+  rect(bx - 2, by + 43, 5, 2, P.lamp)
+  rect(bx - 12, by + 65, 2, 13, P.apron1)
+  rect(bx + 11, by + 65, 2, 13, P.apron1)
+  rect(bx - 8, by + 76, 18, 7, P.wood0)
+  rect(bx - 7, by + 77, 16, 5, P.wood2)
+  rect(bx - 4, by + 78, 2, 2, P.coral)
+
+  // Arms and props are deliberately frame-like, with no smooth rotation.
+  if (shaking) {
+    const sy = by + 42 + Math.round(Math.sin(t * .07) * 4)
+    rect(bx - 24, by + 40, 13, 6, P.white)
+    rect(bx + 13, by + 40, 13, 6, P.white)
+    rect(bx - 17, sy, 10, 7, P.skin2)
+    rect(bx + 9, sy, 10, 7, P.skin2)
+    rect(bx - 8, sy - 5, 18, 15, P.ink)
+    rect(bx - 6, sy - 4, 14, 13, '#a8b6b4')
+    rect(bx - 5, sy - 3, 12, 2, P.white)
+  } else if (stirring) {
+    const tap = action === 'muddle' ? Math.round(Math.sin(t * .045) * 4) : 0
+    rect(bx - 23, by + 43, 13, 7, P.white)
+    rect(bx + 13, by + 43, 14, 7, P.white)
+    rect(bx - 17, by + 47, 8, 7, P.skin2)
+    rect(bx + 20, by + 47, 8, 7, P.skin2)
+    rect(bx + 25 + tap, by + 38, 1, 20, P.brass1)
+    rect(bx + 18, by + 57, 16, 3, P.ink)
+    rect(bx + 20, by + 59, 12, 10, P.blue1)
+  } else if (layering) {
+    rect(bx - 23, by + 42, 13, 7, P.white)
+    rect(bx + 13, by + 43, 14, 7, P.white)
+    rect(bx - 28, by + 38, 9, 8, P.skin2)
+    bottle(bx - 35, by + 18, P.honey, P.white, 21)
+    rect(bx - 19, by + 44, 1, 14, P.honey)
+    rect(bx + 21, by + 57, 13, 3, P.ink)
+    rect(bx + 23, by + 60, 9, 9, P.blue1)
+    rect(bx + 23, by + 60, 9, 3, P.honey)
+  } else if (pouring) {
+    const lift = Math.round(Math.sin(progress * Math.PI) * 12)
+    rect(bx - 23, by + 42, 12, 7, P.white)
+    rect(bx - 28, by + 39 - lift, 9, 8, P.skin2)
+    bottle(bx - 35, by + 20 - lift, ingredientColor(ingredientType), P.white, 21)
+    rect(bx + 13, by + 43, 14, 7, P.white)
+    rect(bx + 22, by + 47, 8, 7, P.skin2)
+    if (progress > .4 && progress < .8) rect(bx - 19, by + 47, 1, 10, ingredientColor(ingredientType))
+  } else if (serving) {
+    const push = Math.round(progress * 42)
+    rect(bx - 22, by + 44, 16 + push, 7, P.white)
+    rect(bx - 27 + push, by + 47, 9, 7, P.skin2)
+  } else {
+    rect(bx - 23, by + 43, 11, 29, P.white)
+    rect(bx + 14, by + 43, 11, 29, P.white)
+    rect(bx - 21, by + 67, 8, 8, P.skin2)
+    rect(bx + 15, by + 67, 8, 8, P.skin2)
+  }
+}
+
+function ingredientColor(type: number) {
+  return ({ 1: '#a66a42', 6: P.blue1, 8: P.white, 9: P.honey, 11: '#e8d85a', 14: P.green } as Record<number, string>)[type] || P.blue2
+}
+
+function drawMermaidTailTip(t: number) {
+  const tailX = Math.round(Math.sin(t * .0025) * 2) - 5
+  const tailY = Math.round(Math.sin(t * .0031 + 1.2) * 2)
+  // Uneven stepped offsets form a soft hook: upright at the base, then bending right.
+  rect(250 + tailX, 99 + tailY, 14, 9, P.tail0)
+  rect(253 + tailX, 95 + tailY, 13, 9, P.tail1)
+  rect(257 + tailX, 91 + tailY, 11, 8, P.tail1)
+  rect(262 + tailX, 87 + tailY, 9, 8, P.tail1)
+  rect(268 + tailX, 83 + tailY, 7, 8, P.tail2)
+  rect(273 + tailX, 80 + tailY, 5, 7, P.tail2)
+  // A medium-density scale transition follows the tail's own x/y motion.
+  characterDitherRect(250 + tailX, 99 + tailY, 14, 9, P.tail1, 2, 0, 1)
+  characterDitherRect(253 + tailX, 95 + tailY, 13, 8, P.tail2, 2, 2, 3)
+  characterDitherRect(257 + tailX, 91 + tailY, 11, 7, P.tail2, 2, 1, 0)
+  // Shadow and glint make the stepped silhouette read as a rounded, scaled surface.
+  rect(251 + tailX, 103 + tailY, 11, 3, P.tail0)
+  rect(257 + tailX, 96 + tailY, 7, 2, P.tail0)
+  rect(263 + tailX, 89 + tailY, 5, 2, P.tail2)
+  // The split fin follows the tangent of the curve instead of a rigid diagonal axis.
+  rect(274 + tailX, 78 + tailY, 8, 9, P.tail1)
+  rect(272 + tailX, 73 + tailY, 8, 8, P.tail1)
+  rect(272 + tailX, 69 + tailY, 6, 6, P.tail2)
+  rect(280 + tailX, 84 + tailY, 8, 7, P.tail1)
+  rect(286 + tailX, 88 + tailY, 6, 6, P.tail2)
+  characterDitherRect(274 + tailX, 78 + tailY, 8, 9, P.tail2, 2, 2, 1)
+  characterDitherRect(280 + tailX, 84 + tailY, 8, 7, P.tail2, 2, 0, 3)
+}
+
+function drawBarStool() {
+  // A single guest seat in the foreground gives the viewer a place inside the scene.
+  rect(43, 140, 35, 4, P.ink)
+  rect(45, 136, 31, 7, P.wood3)
+  rect(48, 134, 25, 3, P.wood2)
+  rect(49, 143, 5, 32, P.brass0)
+  rect(68, 143, 5, 32, P.brass0)
+  rect(51, 145, 2, 29, P.brass1)
+  rect(70, 145, 2, 29, P.brass1)
+  rect(51, 164, 21, 3, P.brass0)
+  rect(47, 175, 10, 3, P.ink)
+  rect(65, 175, 10, 3, P.ink)
+}
+
+function drawCounter(t: number) {
+  rect(0, 106, 320, 7, P.ink)
+  rect(0, 113, 320, 39, P.wood2)
+  rect(0, 116, 320, 4, P.wood3)
+  rect(0, 121, 320, 2, P.wood1)
+  for (let x = 6; x < 320; x += 31) rect(x, 136 + (x % 3), 22, 2, P.wood1)
+  rect(0, 152, 320, 28, P.wood0)
+  rect(0, 152, 320, 3, P.brass0)
+  ditherRect(0, 123, 320, 29, P.wood1, 2, 1, 2)
+  ditherRect(0, 155, 320, 25, P.wood1, 1, 3, 1)
+  // Closed wooden frontage with repeated brass-trimmed panels.
+  for (let x = 8; x < 320; x += 52) {
+    rect(x, 126, 42, 21, P.wood1)
+    rect(x + 2, 128, 38, 2, P.wood3)
+    rect(x + 2, 143, 38, 2, P.wood0)
+  }
+  rect(28, 102, 28, 5, P.ink)
+  rect(31, 96, 22, 7, '#879896')
+  rect(34, 93, 16, 4, P.white)
+
+  if (action === 'serve' || action === 'result') drawDrink(t)
+}
+
+function drawDrink(t: number) {
+  const serveProgress = action === 'serve' ? Math.min(1, (t - actionStartedAt) / actionDuration) : 1
+  const x = Math.round(196 - serveProgress * 94)
+  const y = 96
+  const palette = recipes[props.recipe?.id || 2] || recipes[2]
+  const liquid = props.appearance?.color || palette.liquid
+  rect(x - 1, y, 18, 3, P.ink)
+  rect(x, y + 2, 16, 17, '#b8d1cc')
+  rect(x + 2, y + 4, 12, 13, liquid)
+  if ((props.appearance?.texture || '') === 'layered' || props.recipe?.id === 2) {
+    rect(x + 2, y + 4, 12, 5, palette.accent)
+    rect(x + 2, y + 9, 12, 8, liquid)
+  }
+  rect(x + 4, y + 5, 2, 8, P.white)
+  rect(x + 7, y + 19, 2, 6, '#b8d1cc')
+  rect(x + 3, y + 25, 10, 2, P.ink)
+  rect(x + 4, y + 24, 8, 2, '#b8d1cc')
+  if (props.recipe?.id === 3) {
+    rect(x + 12, y + 1, 5, 2, P.green)
+    rect(x + 14, y - 2, 2, 4, P.green)
+  }
+  if (action === 'result' && Math.floor(t / 240) % 3 === 0) {
+    rect(x - 5, y + 4, 2, 2, P.lamp)
+    rect(x + 20, y + 10, 1, 3, P.blue2)
+  }
+}
+
+function drawAmbient(t: number) {
+  rect(0, 0, 320, 180, P.ink)
+  ditherRect(0, 0, 320, 180, P.ink2, 1, 2, 3)
+  drawWindow(t)
+  drawBackBar()
+  drawMermaidTailTip(t)
+  drawBartender(t)
+  drawCounter(t)
+  drawBarStool()
+  rect(4, 164, 5, 5, P.coral)
+  rect(11, 165, 1, 3, P.lamp)
+  pixelText('海浪之歌酒吧', 124, 163, P.brass1)
+}
+
+function render(t: number) {
+  if (!context) return
+  context.imageSmoothingEnabled = false
+  drawAmbient(t)
+  frame++
+  raf = requestAnimationFrame(render)
+}
+
+watch(() => props.cue, (cue) => {
+  if (!cue) return
+  const now = performance.now()
+  if (cue.type === 'bartender.say') {
+    action = cue.payload.stage === 'serving' ? 'serve' : 'talk'
+    actionStartedAt = now
+    actionDuration = cue.payload.stage === 'serving' ? 1800 : 900
+  } else if (cue.type === 'action.start') {
+    action = 'ingredient'
+    ingredientType = cue.payload.type_id || 0
+    actionStartedAt = now
+    actionDuration = cue.payload.duration_ms || 1200
+  } else if (cue.type === 'action.technique') {
+    action = ({ '摇和': 'shake', '搅和': 'stir', '捣压': 'muddle', '分层': 'layer' } as Record<string, string>)[cue.payload.technique] || 'shake'
+    actionStartedAt = now
+    actionDuration = cue.payload.duration_ms || 3200
+  } else if (cue.type === 'order.completed') {
+    action = 'result'
+    actionStartedAt = now
+  } else if (cue.type === 'order.failed') {
+    action = 'idle'
+  }
+})
+
+onMounted(() => {
+  context = canvas.value?.getContext('2d', { alpha: false }) || null
+  startedAt = performance.now()
+  actionStartedAt = startedAt
+  raf = requestAnimationFrame(render)
+})
+
+onBeforeUnmount(() => cancelAnimationFrame(raf))
+</script>
+
+<template>
+  <div class="pixel-stage-viewport">
+    <canvas ref="canvas" width="320" height="180" aria-label="水蓝色长发的岛民娘，在台风夜里的海浪之歌酒吧调酒"></canvas>
+    <svg class="pixel-gap-mask" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <defs>
+        <pattern id="pixel-rounded-window" width="1" height="1" patternUnits="userSpaceOnUse">
+          <rect x=".1" y=".1" width=".8" height=".8" rx=".15" fill="#000" />
+        </pattern>
+        <mask id="pixel-rounded-gap-mask" x="0" y="0" width="320" height="180" maskUnits="userSpaceOnUse">
+          <rect width="320" height="180" fill="#fff" />
+          <rect width="320" height="180" fill="url(#pixel-rounded-window)" />
+        </mask>
+      </defs>
+      <rect width="320" height="180" fill="#07141c" mask="url(#pixel-rounded-gap-mask)" />
+    </svg>
+  </div>
+</template>
+
+<style scoped>
+.pixel-stage-viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: #07141c;
+  box-shadow: inset 0 0 0 2px #07141c, 0 0 0 2px #76502e, 0 18px 60px #000b;
+}
+.pixel-gap-mask {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+canvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  display: block;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+@media (max-width: 560px) {
+  .pixel-stage-viewport {
+    width: calc(100% + 24px);
+    margin-left: -12px;
+  }
+}
+</style>

@@ -1,5 +1,7 @@
 <template>
-  <div class="container">
+  <router-view v-if="$route.meta.layout === 'fullscreen'" />
+  <template v-else>
+    <div class="container">
     <el-affix :offset="0">
       <el-header>
         <el-menu
@@ -76,6 +78,12 @@
             <el-menu-item index="sageList" style="color: var(--theme-secondary)">
               <el-icon><location /></el-icon>
               <div>sage串展示</div>
+            </el-menu-item>
+          </router-link>
+          <router-link to="/bar">
+            <el-menu-item index="bar" style="color: var(--theme-secondary)">
+              <el-icon><coffee-cup /></el-icon>
+              <div>海浪之家酒吧</div>
             </el-menu-item>
           </router-link>
           <a href="http://gitea.islander.top" target="_blank">
@@ -188,6 +196,12 @@
           <div>sage串展示</div>
         </el-menu-item>
       </router-link>
+      <router-link to="/bar" @click="mobileDrawerStatus = false">
+        <el-menu-item index="bar" style="color: var(--theme-secondary)">
+          <el-icon><coffee-cup /></el-icon>
+          <div>海浪之家酒吧</div>
+        </el-menu-item>
+      </router-link>
       <a href="http://gitea.islander.top" target="_blank">
         <el-menu-item index="3" style="color: var(--theme-secondary)">
           <el-icon><location /></el-icon>
@@ -240,7 +254,8 @@
         </el-menu-item>
       </a>
     </el-menu>
-  </el-drawer>
+    </el-drawer>
+  </template>
 </template>
 
 <script lang="ts">
