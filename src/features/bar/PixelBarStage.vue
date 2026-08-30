@@ -480,11 +480,15 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
     <canvas ref="canvas" width="320" height="180" aria-label="水蓝色长发的岛民娘，在台风夜里的海浪之歌酒吧调酒"></canvas>
     <svg class="pixel-gap-mask" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
       <defs>
-        <pattern id="pixel-gap-grid" width="1" height="1" patternUnits="userSpaceOnUse">
-          <path d="M0 0h1v1H0z M.1.1v.8h.8v-.8z" fill="#07141c" fill-rule="evenodd" />
+        <pattern id="pixel-rounded-window" width="1" height="1" patternUnits="userSpaceOnUse">
+          <rect x=".1" y=".1" width=".8" height=".8" rx=".15" fill="#000" />
         </pattern>
+        <mask id="pixel-rounded-gap-mask" x="0" y="0" width="320" height="180" maskUnits="userSpaceOnUse">
+          <rect width="320" height="180" fill="#fff" />
+          <rect width="320" height="180" fill="url(#pixel-rounded-window)" />
+        </mask>
       </defs>
-      <rect width="320" height="180" fill="url(#pixel-gap-grid)" />
+      <rect width="320" height="180" fill="#07141c" mask="url(#pixel-rounded-gap-mask)" />
     </svg>
   </div>
 </template>
@@ -522,4 +526,3 @@ canvas {
   }
 }
 </style>
-

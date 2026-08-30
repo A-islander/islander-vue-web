@@ -265,8 +265,8 @@ onBeforeUnmount(clearPerformance)
     repeating-linear-gradient(90deg, transparent 0 47px, #17445622 47px 48px);
 }
 .masthead { display: flex; align-items: center; gap: 14px; min-height: 70px; border-bottom: 1px solid #49626a; margin-bottom: 28px; padding-bottom: 18px; }
-.back-home { margin-left: auto; padding: 8px 11px; border: 1px solid #49626a; color: var(--foam); font: 11px ui-monospace, monospace; letter-spacing: .08em; text-decoration: none; }
-.back-home:hover { border-color: var(--brass); color: var(--lamp); }
+.back-home { margin-left: auto; padding: 9px 12px; border: 1px solid #64818a; background: #102631; box-shadow: 3px 3px 0 #030a0e; color: var(--foam); font: 11px ui-monospace, monospace; letter-spacing: .08em; text-decoration: none; }
+.back-home:hover { border-color: var(--brass); color: var(--lamp); transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #030a0e; }
 .brand-mark { width: 50px; height: 50px; position: relative; background: var(--sea); border: 2px solid var(--brass); box-shadow: inset 0 0 0 3px var(--ink); }
 .brand-mark i { position: absolute; left: 9px; width: 29px; height: 3px; background: var(--foam); }
 .brand-mark i:nth-child(1) { top: 15px; width: 18px; }
