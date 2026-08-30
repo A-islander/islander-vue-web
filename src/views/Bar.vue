@@ -132,6 +132,7 @@ onBeforeUnmount(clearPerformance)
       <div>
         <h1>海浪之歌</h1>
       </div>
+      <router-link class="back-home" to="/plate/0/page/1">← 返回岛民岛</router-link>
     </header>
 
     <button class="mobile-menu-trigger" @click="mobileMenuOpen = true">
@@ -255,15 +256,17 @@ onBeforeUnmount(clearPerformance)
 .page-shell button { color: inherit; font: inherit; }
 
 .page-shell {
-  width: min(1460px, calc(100% - 48px));
-  min-height: calc(100vh - 60px);
-  margin: 0 auto;
-  padding: 30px 0 24px;
+  width: 100%;
+  min-height: 100vh;
+  margin: 0;
+  padding: 30px clamp(24px, 3vw, 48px) 40px;
   background:
     linear-gradient(#07141cee, #07141cf8),
     repeating-linear-gradient(90deg, transparent 0 47px, #17445622 47px 48px);
 }
 .masthead { display: flex; align-items: center; gap: 14px; min-height: 70px; border-bottom: 1px solid #49626a; margin-bottom: 28px; padding-bottom: 18px; }
+.back-home { margin-left: auto; padding: 8px 11px; border: 1px solid #49626a; color: var(--foam); font: 11px ui-monospace, monospace; letter-spacing: .08em; text-decoration: none; }
+.back-home:hover { border-color: var(--brass); color: var(--lamp); }
 .brand-mark { width: 50px; height: 50px; position: relative; background: var(--sea); border: 2px solid var(--brass); box-shadow: inset 0 0 0 3px var(--ink); }
 .brand-mark i { position: absolute; left: 9px; width: 29px; height: 3px; background: var(--foam); }
 .brand-mark i:nth-child(1) { top: 15px; width: 18px; }
@@ -330,7 +333,7 @@ button:disabled { cursor: not-allowed; opacity: .38; }
 @keyframes loading { 50% { background: #2f6170; } }
 
 @media (max-width: 920px) {
-  .page-shell { width: min(100% - 24px, 720px); padding: 16px 0 84px; }
+  .page-shell { width: 100%; padding: 16px 12px 84px; }
   .prototype-grid { grid-template-columns: 1fr; }
   .mobile-menu-trigger { display: grid; grid-template-columns: 1fr auto 20px; align-items: center; gap: 12px; width: 100%; margin: 0 0 16px; padding: 10px 12px; border: 1px solid #49626a; background: #102631; box-shadow: 4px 4px 0 #030a0e; text-align: left; cursor: pointer; }
   .mobile-menu-trigger span { display: grid; gap: 2px; color: var(--paper); font-weight: 900; }

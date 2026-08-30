@@ -1,5 +1,7 @@
 <template>
-  <div class="container">
+  <router-view v-if="$route.meta.layout === 'fullscreen'" />
+  <template v-else>
+    <div class="container">
     <el-affix :offset="0">
       <el-header>
         <el-menu
@@ -252,7 +254,8 @@
         </el-menu-item>
       </a>
     </el-menu>
-  </el-drawer>
+    </el-drawer>
+  </template>
 </template>
 
 <script lang="ts">
