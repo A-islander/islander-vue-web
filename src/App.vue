@@ -78,6 +78,12 @@
               <div>sage串展示</div>
             </el-menu-item>
           </router-link>
+          <router-link to="/bar">
+            <el-menu-item index="bar" style="color: var(--theme-secondary)">
+              <el-icon><coffee-cup /></el-icon>
+              <div>海浪之家酒吧</div>
+            </el-menu-item>
+          </router-link>
           <a href="http://gitea.islander.top" target="_blank">
             <el-menu-item index="3" style="color: var(--theme-secondary)">
               <el-icon><location /></el-icon>
@@ -186,6 +192,12 @@
         <el-menu-item index="sageList" style="color: var(--theme-secondary)">
           <el-icon><location /></el-icon>
           <div>sage串展示</div>
+        </el-menu-item>
+      </router-link>
+      <router-link to="/bar" @click="mobileDrawerStatus = false">
+        <el-menu-item index="bar" style="color: var(--theme-secondary)">
+          <el-icon><coffee-cup /></el-icon>
+          <div>海浪之家酒吧</div>
         </el-menu-item>
       </router-link>
       <a href="http://gitea.islander.top" target="_blank">

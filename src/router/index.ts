@@ -55,6 +55,14 @@ const routes: Array<RouteRecordRaw> = [
     }
   },
   {
+    path: '/bar',
+    name: 'Bar',
+    component: () => import('../views/Bar.vue'),
+    meta: {
+      title: "海浪之家酒吧"
+    }
+  },
+  {
     path: '/:catchAll(.*)',
     name: '404',
     component: () => import('../views/404.vue'),
