@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Appearance, BarEvent, Recipe } from './types'
+import { createIslander3Sprite } from './islander3Sprite'
+import { createIslander4HandLayer, createIslander4LayerBaseSprite } from './islander4Sprite'
+import {
+  createIslander5HandLayer, createIslander5Sprite, createIslander6Sprite, createIslander7Sprite,
+  createIslander8ShakeBaseSprite, createIslander8ShakeHandLayer,
+} from './islanderActionSprites'
 
 const props = defineProps<{
   cue: BarEvent | null
@@ -17,6 +23,19 @@ let actionDuration = 1200
 let action = 'idle'
 let ingredientType = 0
 let raf = 0
+let islanderSprite: HTMLCanvasElement | null = null
+let islanderLayerSprite: HTMLCanvasElement | null = null
+let islanderLayerHandLayer: HTMLCanvasElement | null = null
+let islanderStirSprite: HTMLCanvasElement | null = null
+let islanderStirHandLayer: HTMLCanvasElement | null = null
+let islanderShakeSprite: HTMLCanvasElement | null = null
+let islanderShakeHandLayer: HTMLCanvasElement | null = null
+let islanderBottleSprite: HTMLCanvasElement | null = null
+let islanderItemSprite: HTMLCanvasElement | null = null
+let resultQueued = false
+
+const TECHNIQUE_ACTIONS = new Set(['shake', 'stir', 'muddle', 'layer'])
+const BOTTLED_INGREDIENTS = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 16, 17, 20])
 
 const P = {
   ink: '#07141c', ink2: '#102631', sea: '#174456', sea2: '#1d6071', foam: '#8cc8c2',
@@ -50,6 +69,94 @@ function rect(x: number, y: number, w: number, h: number, color: string) {
   if (!context) return
   context.fillStyle = color
   context.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h))
+}
+
+function drawTranslatedIslander(t: number) {
+  const scale = 2
+  const verticalOffset = Math.round(64 / 3)
+  const elapsed = Math.max(0, t - actionStartedAt)
+  const progress = Math.min(1, elapsed / Math.max(1, actionDuration))
+  const breath = Math.round(Math.sin(t * .0021 + .45))
+  let bodyX = 0
+  let headX = 0
+  let tailX = Math.round(Math.sin(t * .0025) * 2)
+  let actionY = 0
+
+  // Each WS cue gets its own readable silhouette. Motion stays on the integer
+  // pixel grid: the sprite is bent row-by-row instead of smoothly rotated.
+  if (action === 'accept') {
+    actionY = -Math.round(Math.sin(progress * Math.PI) * 3)
+    headX = -Math.round(Math.sin(progress * Math.PI) * 2)
+  } else if (action === 'talk') {
+    headX = Math.round(Math.sin(t * .009) * 2)
+  } else if (action === 'ingredient') {
+    const reach = Math.sin(progress * Math.PI)
+    bodyX = -Math.round(reach * 2)
+    headX = -Math.round(reach * 4)
+    actionY = -Math.round(reach)
+  } else if (action === 'stir') {
+    bodyX = Math.round(Math.cos(t * .012) * 2)
+    headX = bodyX + 1
+    actionY = Math.round(Math.sin(t * .012))
+  } else if (action === 'muddle') {
+    actionY = Math.round(Math.abs(Math.sin(t * .024)) * 2)
+    headX = -1
+  } else if (action === 'serve') {
+    const lean = Math.sin(progress * Math.PI * .5)
+    bodyX = -Math.round(lean * 2)
+    headX = -Math.round(lean * 4)
+  } else if (action === 'result') {
+    const greeting = Math.max(0, 1 - elapsed / 900)
+    actionY = -Math.round(Math.abs(Math.sin(elapsed * .013)) * 3 * greeting)
+    tailX = Math.round(Math.sin(t * .009) * 4)
+  } else if (action === 'failed') {
+    actionY = 2
+    headX = -2
+    tailX = 1
+  }
+
+  const originX = 142
+  const originY = 6 + verticalOffset + breath + actionY
+  let activeSprite = islanderSprite
+  if (action === 'ingredient') activeSprite = BOTTLED_INGREDIENTS.has(ingredientType) ? islanderBottleSprite : islanderItemSprite
+  else if (action === 'shake') activeSprite = islanderShakeSprite
+  else if (action === 'stir') activeSprite = islanderStirSprite
+  else if (action === 'layer') activeSprite = islanderLayerSprite
+  if (!context || !activeSprite) return
+  for (let sourceY = 0; sourceY < 64; sourceY++) {
+    let rowX = bodyX
+    if (sourceY < 28) rowX = headX
+    else if (sourceY < 44) rowX = Math.round(headX + (bodyX - headX) * ((sourceY - 28) / 16))
+    else rowX = Math.round(bodyX + (tailX - bodyX) * ((sourceY - 44) / 20))
+    context.drawImage(activeSprite, 0, sourceY, 64, 1, originX + rowX * scale, originY + sourceY * scale, 64 * scale, scale)
+  }
+  if (action === 'stir' && islanderStirHandLayer) {
+    const handX = Math.round(Math.sin(t * .022))
+    const handY = Math.round(Math.cos(t * .022))
+    context.drawImage(islanderStirHandLayer, 15, 30, 11, 7, originX + (15 + bodyX + handX) * scale, originY + (30 + handY) * scale, 11 * scale, 7 * scale)
+  } else if (action === 'shake' && islanderShakeHandLayer) {
+    const handX = Math.round(Math.sin(t * .055) * 2)
+    const handY = Math.round(Math.cos(t * .055))
+    context.drawImage(islanderShakeHandLayer, originX + handX * scale, originY + handY * scale, 64 * scale, 64 * scale)
+  } else if (action === 'layer' && islanderLayerHandLayer) {
+    const handY = Math.round(Math.sin(t * .008) * 2)
+    context.drawImage(islanderLayerHandLayer, originX, originY + handY * scale, 64 * scale, 64 * scale)
+  }
+  if (!TECHNIQUE_ACTIONS.has(action)) drawIslanderActionProp(t, originX, originY)
+}
+
+function drawIslanderActionProp(t: number, originX: number, originY: number) {
+  const centerX = originX + 64
+  const handY = originY + 71
+  if (action === 'accept') {
+    const sparkle = Math.floor(t / 130) % 2
+    rect(centerX + 35, originY + 17, 2, 5 + sparkle * 2, P.lamp)
+    rect(centerX + 33 - sparkle, originY + 19 + sparkle, 6 + sparkle * 2, 2, P.lamp)
+  } else if (action === 'result') {
+    const sparkle = Math.floor(t / 180) % 3
+    rect(centerX - 48, handY - 16 - sparkle, 2, 5, P.lamp)
+    rect(centerX - 50, handY - 14 - sparkle, 6, 2, P.lamp)
+  }
 }
 
 function ditherRect(x: number, y: number, w: number, h: number, color: string, density: number, phaseX = 0, phaseY = 0) {
@@ -324,7 +431,12 @@ function drawBartender(t: number) {
 }
 
 function ingredientColor(type: number) {
-  return ({ 1: '#a66a42', 6: P.blue1, 8: P.white, 9: P.honey, 11: '#e8d85a', 14: P.green } as Record<number, string>)[type] || P.blue2
+  return ({
+    1: '#c49a6c', 2: '#d8e8d8', 3: '#f5e6c4', 4: '#b5651d', 5: '#faf0e6',
+    6: '#00aaff', 7: '#e8a317', 8: '#fffff0', 9: '#ffd700', 10: '#dc143c',
+    11: '#fff44f', 12: '#32cd32', 13: '#ee82ee', 14: '#98ff98', 15: '#ffffff',
+    16: '#e0f7fa', 17: '#fff44f', 18: '#ffe135', 19: '#9b111e', 20: '#d4af37',
+  } as Record<number, string>)[type] || P.blue2
 }
 
 function drawMermaidTailTip(t: number) {
@@ -424,8 +536,7 @@ function drawAmbient(t: number) {
   ditherRect(0, 0, 320, 180, P.ink2, 1, 2, 3)
   drawWindow(t)
   drawBackBar()
-  drawMermaidTailTip(t)
-  drawBartender(t)
+  drawTranslatedIslander(t)
   drawCounter(t)
   drawBarStool()
   rect(4, 164, 5, 5, P.coral)
@@ -435,6 +546,12 @@ function drawAmbient(t: number) {
 
 function render(t: number) {
   if (!context) return
+  if (resultQueued && t >= actionStartedAt + actionDuration) {
+    resultQueued = false
+    action = 'result'
+    actionStartedAt = t
+    actionDuration = 900
+  }
   context.imageSmoothingEnabled = false
   drawAmbient(t)
   frame++
@@ -442,15 +559,28 @@ function render(t: number) {
 }
 
 watch(() => props.cue, (cue) => {
-  if (!cue) return
+  if (!cue) {
+    action = 'idle'
+    resultQueued = false
+    actionStartedAt = performance.now()
+    return
+  }
   const now = performance.now()
-  if (cue.type === 'bartender.say') {
-    action = cue.payload.stage === 'serving' ? 'serve' : 'talk'
+  resultQueued = false
+  if (cue.type === 'order.accepted') {
+    action = 'accept'
     actionStartedAt = now
-    actionDuration = cue.payload.stage === 'serving' ? 1800 : 900
+    actionDuration = 900
+  } else if (cue.type === 'bartender.say') {
+    action = ({ opening: 'accept', ingredient: 'talk', technique: 'talk', serving: 'serve' } as Record<string, string>)[cue.payload.stage] || 'talk'
+    actionStartedAt = now
+    actionDuration = cue.payload.stage === 'opening' ? 1800 : cue.payload.stage === 'serving' ? 1500 : 900
   } else if (cue.type === 'action.start') {
     action = 'ingredient'
     ingredientType = cue.payload.type_id || 0
+    const color = ingredientColor(ingredientType)
+    islanderBottleSprite = createIslander6Sprite(color)
+    islanderItemSprite = createIslander7Sprite(color)
     actionStartedAt = now
     actionDuration = cue.payload.duration_ms || 1200
   } else if (cue.type === 'action.technique') {
@@ -458,15 +588,32 @@ watch(() => props.cue, (cue) => {
     actionStartedAt = now
     actionDuration = cue.payload.duration_ms || 3200
   } else if (cue.type === 'order.completed') {
-    action = 'result'
-    actionStartedAt = now
+    // The server sends completion immediately after the serving line. Preserve
+    // the short push-the-glass performance before switching to the result pose.
+    if (action === 'serve') resultQueued = true
+    else {
+      action = 'result'
+      actionStartedAt = now
+      actionDuration = 900
+    }
   } else if (cue.type === 'order.failed') {
-    action = 'idle'
+    action = 'failed'
+    actionStartedAt = now
+    actionDuration = 900
   }
 })
 
 onMounted(() => {
   context = canvas.value?.getContext('2d', { alpha: false }) || null
+  islanderSprite = createIslander3Sprite()
+  islanderLayerSprite = createIslander4LayerBaseSprite()
+  islanderLayerHandLayer = createIslander4HandLayer()
+  islanderStirSprite = createIslander5Sprite()
+  islanderStirHandLayer = createIslander5HandLayer()
+  islanderShakeSprite = createIslander8ShakeBaseSprite()
+  islanderShakeHandLayer = createIslander8ShakeHandLayer()
+  islanderBottleSprite = createIslander6Sprite(ingredientColor(1))
+  islanderItemSprite = createIslander7Sprite(ingredientColor(11))
   startedAt = performance.now()
   actionStartedAt = startedAt
   raf = requestAnimationFrame(render)
