@@ -118,11 +118,15 @@ function backToMenu() {
 }
 
 onMounted(async () => {
+  document.documentElement.classList.add('bar-route-active')
   await loadMenu()
   const archivedId = Number(new URLSearchParams(location.search).get('drink') || 0)
   if (archivedId > 0) void loadDrinkArchive(archivedId, true)
 })
-onBeforeUnmount(clearPerformance)
+onBeforeUnmount(() => {
+  clearPerformance()
+  document.documentElement.classList.remove('bar-route-active')
+})
 </script>
 
 <template>
@@ -363,4 +367,14 @@ button:disabled { cursor: not-allowed; opacity: .38; }
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
+</style>
+
+<style>
+html.bar-route-active,
+html.bar-route-active body,
+html.bar-route-active #app {
+  background-color: #07141c !important;
+  color-scheme: dark;
+  color-scheme: only dark;
+}
 </style>

@@ -627,15 +627,15 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
     <canvas ref="canvas" width="320" height="180" aria-label="水蓝色长发的岛民娘，在台风夜里的海浪之歌酒吧调酒"></canvas>
     <svg class="pixel-gap-mask" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
       <defs>
-        <pattern id="pixel-rounded-window" width="1" height="1" patternUnits="userSpaceOnUse">
-          <rect x=".1" y=".1" width=".8" height=".8" rx=".15" fill="#000" />
+        <pattern id="pixel-rounded-gap" width="1" height="1" patternUnits="userSpaceOnUse">
+          <path
+            d="M0 0H1V1H0Z M.25.1H.75A.15.15 0 0 1 .9.25V.75A.15.15 0 0 1 .75.9H.25A.15.15 0 0 1 .1.75V.25A.15.15 0 0 1 .25.1Z"
+            fill="#07141c"
+            fill-rule="evenodd"
+          />
         </pattern>
-        <mask id="pixel-rounded-gap-mask" x="0" y="0" width="320" height="180" maskUnits="userSpaceOnUse">
-          <rect width="320" height="180" fill="#fff" />
-          <rect width="320" height="180" fill="url(#pixel-rounded-window)" />
-        </mask>
       </defs>
-      <rect width="320" height="180" fill="#07141c" mask="url(#pixel-rounded-gap-mask)" />
+      <rect width="320" height="180" fill="url(#pixel-rounded-gap)" />
     </svg>
   </div>
 </template>
@@ -649,6 +649,10 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
   display: grid;
   place-items: center;
   background: #07141c;
+  color-scheme: dark;
+  color-scheme: only dark;
+  forced-color-adjust: none;
+  isolation: isolate;
   box-shadow: inset 0 0 0 2px #07141c, 0 0 0 2px #76502e, 0 18px 60px #000b;
 }
 .pixel-gap-mask {
@@ -657,12 +661,17 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
   width: 100%;
   height: 100%;
   pointer-events: none;
+  forced-color-adjust: none;
 }
 canvas {
   width: 100%;
   height: auto;
   aspect-ratio: 16 / 9;
   display: block;
+  background: #07141c;
+  color-scheme: dark;
+  color-scheme: only dark;
+  forced-color-adjust: none;
   image-rendering: crisp-edges;
   image-rendering: pixelated;
 }
