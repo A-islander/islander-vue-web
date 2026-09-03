@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { Appearance, BarEvent, Recipe } from './types'
+import type { Appearance, BarEvent, IslandWeather, Recipe } from './types'
 import { createIslander3Sprite } from './islander3Sprite'
 import { createIslander4HandLayer, createIslander4LayerBaseSprite } from './islander4Sprite'
 import {
@@ -12,6 +12,10 @@ const props = defineProps<{
   cue: BarEvent | null
   recipe: Recipe | null
   appearance: Appearance | null
+  localHour: number
+  weather: IslandWeather | null
+  barMode: 'open' | 'stocking' | 'closed'
+  bartenderPresent: boolean
 }>()
 
 const canvas = ref<HTMLCanvasElement | null>(null)
@@ -69,6 +73,22 @@ function rect(x: number, y: number, w: number, h: number, color: string) {
   if (!context) return
   context.fillStyle = color
   context.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h))
+}
+
+function clamp01(value: number) {
+  return Math.max(0, Math.min(1, value))
+}
+
+function mixColor(from: string, to: string, amount: number) {
+  const ratio = clamp01(amount)
+  const read = (color: string, offset: number) => parseInt(color.slice(offset, offset + 2), 16)
+  const channel = (offset: number) => Math.round(read(from, offset) + (read(to, offset) - read(from, offset)) * ratio)
+  return `#${[channel(1), channel(3), channel(5)].map(value => value.toString(16).padStart(2, '0')).join('')}`
+}
+
+function daylightAmount() {
+  if (props.localHour <= 5 || props.localHour >= 20) return 0
+  return Math.sin(((props.localHour - 5) / 15) * Math.PI)
 }
 
 function drawTranslatedIslander(t: number) {
@@ -190,43 +210,106 @@ function pixelText(text: string, x: number, y: number, color = P.white, align: C
 }
 
 function drawWindow(t: number) {
+  const daylight = daylightAmount()
+  const cloudiness = clamp01(props.weather?.cloudiness ?? .15)
+  const precipitation = clamp01(props.weather?.precipitation ?? 0)
+  const waveLevel = clamp01(props.weather?.wave_level ?? .15)
+  const wind = Math.max(1, props.weather?.wind_speed_mps ?? 2)
+  const sky = mixColor('#0a1d2a', '#6099a5', daylight * (1 - cloudiness * .42))
+  const horizon = mixColor('#123849', '#9ab8ae', daylight * (1 - cloudiness * .25))
   rect(8, 8, 111, 82, P.ink)
   rect(11, 11, 105, 76, P.ink2)
-  rect(12, 12, 103, 45, '#0d2631')
-  rect(12, 57, 103, 29, P.sea)
+  rect(12, 12, 103, 45, sky)
+  rect(12, 57, 103, 29, mixColor(P.sea, '#397986', daylight * .45))
   rect(12, 64, 103, 4, P.sea2)
   rect(12, 76, 103, 2, '#286b77')
-  ditherRect(12, 12, 103, 45, P.sea, 1, 1)
+  ditherRect(12, 12, 103, 45, horizon, Math.max(1, Math.round(4 - cloudiness * 3)), 1)
   ditherRect(12, 57, 103, 29, '#286b77', 3, 0, 1)
   for (let x = 12; x < 115; x += 13) {
-    const wave = Math.round(Math.sin(t * .002 + x) * 2)
+    const wave = Math.round(Math.sin(t * (.0014 + wind * .00008) + x) * (1 + waveLevel * 3))
     rect(x, 62 + wave, 8, 1, P.foam)
   }
-  // Lighthouse and its stepped beam.
+  // Sun and moon follow the viewer's local clock, independent of island weather.
+  if (daylight > .04) {
+    const travel = clamp01((props.localHour - 5) / 15)
+    const sunX = Math.round(18 + travel * 87)
+    const sunY = Math.round(43 - daylight * 25)
+    rect(sunX - 2, sunY - 2, 5, 5, mixColor('#df8354', '#f7d87a', daylight))
+  } else {
+    const nightProgress = props.localHour >= 20 ? (props.localHour - 20) / 9 : (props.localHour + 4) / 9
+    const moonX = Math.round(18 + clamp01(nightProgress) * 87)
+    const moonY = Math.round(38 - Math.sin(clamp01(nightProgress) * Math.PI) * 17)
+    rect(moonX - 2, moonY - 2, 5, 5, '#d8ddd2')
+    rect(moonX, moonY - 2, 3, 3, sky)
+  }
+  // Clouds remain blocky and grow denser from the continuous weather value.
+  const cloudCount = Math.round(cloudiness * 5)
+  for (let i = 0; i < cloudCount; i++) {
+    const x = 15 + ((i * 29 + Math.floor(t * wind / 9000)) % 92)
+    const y = 18 + (i * 11) % 27
+    const cloud = mixColor('#30424a', '#d2d1bd', daylight * .72)
+    rect(x, y, 13, 3, cloud)
+    rect(x + 3, y - 2, 7, 2, cloud)
+  }
+  // Lighthouse and its clockwise 360-degree sweep.
   rect(72, 42, 7, 22, '#c7bba2')
   rect(70, 40, 11, 3, P.ink)
   rect(73, 37, 5, 4, P.lamp)
   rect(74, 33, 3, 4, P.ink)
-  const beam = (Math.sin(t * .0008) + 1) / 2
   if (context) {
-    context.globalAlpha = .11
-    context.fillStyle = P.lamp
+    // A rotating lamp seen from shore is a horizontal projection: the beam
+    // contracts into the lens, then grows from the opposite side.
+    const projection = Math.sin(t * .00052)
+    const visible = Math.abs(projection)
+    const reach = projection < 0 ? 64 : 39
+    const paintBeam = (lengthScale: number, width: number, alpha: number) => {
+      if (visible < .025) return
+      const tipX = 76 + projection * reach * lengthScale
+      const projectedWidth = Math.max(1, Math.round(width * (.3 + visible * .7)))
+      context!.globalAlpha = alpha
+      context!.fillStyle = P.lamp
+      context!.beginPath()
+      context!.moveTo(74, 38)
+      context!.lineTo(Math.round(tipX), 39 - projectedWidth)
+      context!.lineTo(Math.round(tipX), 39 + projectedWidth)
+      context!.lineTo(78, 40)
+      context!.closePath()
+      context!.fill()
+    }
+    context.save()
     context.beginPath()
-    context.moveTo(76, 39)
-    context.lineTo(12 + beam * 50, 17)
-    context.lineTo(12 + beam * 63, 34)
-    context.fill()
-    context.globalAlpha = 1
+    context.rect(12, 12, 103, 74)
+    context.clip()
+    context.globalCompositeOperation = 'screen'
+    paintBeam(1, 32, .075)
+    paintBeam(.88, 14, .14)
+    context.restore()
   }
   rect(48, 8, 3, 82, P.ink)
   rect(8, 49, 111, 3, P.ink)
   rect(9, 9, 108, 2, P.wood2)
-  // Rain uses only single-pixel diagonal marks.
-  for (let i = 0; i < 30; i++) {
+  // Rain density comes from the shared island weather timeline.
+  const rainCount = Math.round(precipitation * 38)
+  for (let i = 0; i < rainCount; i++) {
     const x = 13 + ((i * 37 + Math.floor(t / 46) * 2) % 100)
     const y = 13 + ((i * 23 + Math.floor(t / 26) * 3) % 70)
     rect(x, y, 1, 3, P.rain)
     rect(x - 1, y + 3, 1, 1, P.rain)
+  }
+  if ((props.weather?.visibility_km ?? 30) <= 4 && context) {
+    context.globalAlpha = .18
+    rect(12, 12, 103, 74, '#bac8c1')
+    context.globalAlpha = 1
+  }
+
+  // Keep the first weather implementation local to the view outside: a small
+  // pane readout confirms which shared-island weather the scenery is showing.
+  if (props.weather) {
+    const temperature = Math.round(props.weather.temperature_c)
+    const weatherLabel = `${props.weather.condition_name} ${temperature}°`
+    rect(54, 13, 59, 12, P.ink)
+    rect(56, 15, 55, 8, '#17313a')
+    pixelText(weatherLabel, 59, 16, P.white)
   }
 }
 
@@ -531,14 +614,38 @@ function drawDrink(t: number) {
   }
 }
 
+function drawPendantLighting() {
+  if (!context) return
+  const daylight = daylightAmount()
+  const lampStrength = props.barMode === 'open' ? 1 : props.barMode === 'stocking' ? .68 : .08
+  context.save()
+  context.globalCompositeOperation = 'screen'
+
+  // Window light fills the closed daytime room; pendants take over after dusk.
+  context.globalAlpha = .055 * daylight
+  context.fillStyle = '#78aeb1'
+  context.fillRect(0, 0, 320, 180)
+  context.restore()
+
+  // Pixel pendant fixtures are drawn after the glow so their edges stay crisp.
+  for (const [x, length] of [[96, 9], [224, 9]] as Array<[number, number]>) {
+    rect(x - 1, 0, 2, length, P.brass0)
+    rect(x - 4, length, 8, 2, P.wood0)
+    rect(x - 7, length + 2, 14, 3, P.brass1)
+    rect(x - 4, length + 5, 8, 3, lampStrength > .2 ? P.lamp : P.brass0)
+    rect(x - 2, length + 8, 4, 2, lampStrength > .2 ? '#fff0bd' : P.wall2)
+  }
+}
+
 function drawAmbient(t: number) {
   rect(0, 0, 320, 180, P.ink)
   ditherRect(0, 0, 320, 180, P.ink2, 1, 2, 3)
   drawWindow(t)
   drawBackBar()
-  drawTranslatedIslander(t)
+  if (props.bartenderPresent) drawTranslatedIslander(t)
   drawCounter(t)
   drawBarStool()
+  drawPendantLighting()
   rect(4, 164, 5, 5, P.coral)
   rect(11, 165, 1, 3, P.lamp)
   pixelText('海浪之歌酒吧', 124, 163, P.brass1)
@@ -631,11 +738,24 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
           <path
             d="M0 0H1V1H0Z M.25.1H.75A.15.15 0 0 1 .9.25V.75A.15.15 0 0 1 .75.9H.25A.15.15 0 0 1 .1.75V.25A.15.15 0 0 1 .25.1Z"
             fill="#07141c"
+            fill-opacity=".48"
             fill-rule="evenodd"
           />
         </pattern>
       </defs>
       <rect width="320" height="180" fill="url(#pixel-rounded-gap)" />
+    </svg>
+    <svg class="lamp-light-overlay" :class="barMode" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <g class="lamp-glow" fill="#f0bd67">
+        <rect width="320" height="180" fill="#b86d3d" opacity=".035" />
+        <path d="M93 18H99L236 180H-44Z" opacity=".065" />
+        <path d="M221 18H227L364 180H84Z" opacity=".065" />
+        <rect x="128" y="84" width="181" height="2" opacity=".14" />
+        <rect x="42" y="115" width="258" height="3" opacity=".12" />
+        <rect x="86" y="123" width="176" height="2" opacity=".08" />
+        <rect x="92" y="14" width="8" height="5" fill="#fff0bd" opacity=".72" />
+        <rect x="220" y="14" width="8" height="5" fill="#fff0bd" opacity=".72" />
+      </g>
     </svg>
   </div>
 </template>
@@ -655,7 +775,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
   isolation: isolate;
   box-shadow: inset 0 0 0 2px #07141c, 0 0 0 2px #76502e, 0 18px 60px #000b;
 }
-.pixel-gap-mask {
+.pixel-gap-mask, .lamp-light-overlay {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -663,6 +783,9 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
   pointer-events: none;
   forced-color-adjust: none;
 }
+.lamp-light-overlay { mix-blend-mode: screen; }
+.lamp-light-overlay.stocking .lamp-glow { opacity: .68; }
+.lamp-light-overlay.closed .lamp-glow { opacity: .08; }
 canvas {
   width: 100%;
   height: auto;
