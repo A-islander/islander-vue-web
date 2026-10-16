@@ -41,10 +41,7 @@
           class="el-menu-vertical-demo"
           :collapse="false"
         >
-          <div>
-            <!-- <img alt="Vue logo" src="./assets/logo.jpg" style="width: 100%" /> -->
-            <img alt="Vue logo" src="https://island-image.oss-cn-beijing.aliyuncs.com/banner/k4zb5lu_10.jpg" style="width: 100%" />
-          </div>
+          <banner-artwork :banner="sidebarBanner" />
           <router-link to="/home">
             <el-menu-item index="1" style="color: var(--theme-secondary)">
               <el-icon><house /></el-icon>
@@ -158,9 +155,7 @@
       :collapse="false"
       style="border-right: 0"
     >
-      <div>
-        <img alt="Vue logo" src="https://island-image.oss-cn-beijing.aliyuncs.com/banner/k4zb5lu_10.jpg" style="width: 100%" />
-      </div>
+      <banner-artwork :banner="sidebarBanner" />
       <router-link to="/home" @click="mobileDrawerStatus = false">
         <el-menu-item index="1" style="color: var(--theme-secondary)">
           <el-icon><house /></el-icon>
@@ -263,12 +258,20 @@ import axios from "axios";
 import { provide, reactive, ref, toRefs, onMounted, onUnmounted } from "vue";
 import store from "./store";
 import { Moon, Sunny } from '@element-plus/icons-vue';
+import BannerArtwork from "./components/BannerArtwork.vue";
+import {
+  FALLBACK_BANNER,
+  fetchBannerManifest,
+  selectDailySidebarBanner,
+} from "./services/banner";
 export default {
+  components: { BannerArtwork },
   setup() {
     let bodyStyle = ref("");
     let mobileStatus = ref(false);
     let mobileDrawerStatus = ref(false);
     let isDarkMode = ref(false);
+    const sidebarBanner = ref(FALLBACK_BANNER);
 
     let checkWidth = () => {
       let width = document.body.clientWidth;
@@ -329,6 +332,13 @@ export default {
       const savedTheme = localStorage.getItem('theme') || 'light';
       isDarkMode.value = savedTheme === 'dark';
       handleThemeChange();
+      fetchBannerManifest()
+        .then((manifest) => {
+          sidebarBanner.value = selectDailySidebarBanner(manifest);
+        })
+        .catch(() => {
+          sidebarBanner.value = FALLBACK_BANNER;
+        });
     });
 
     onUnmounted(() => {
@@ -346,6 +356,7 @@ export default {
       Moon,
       Sunny,
       handleThemeChange,
+      sidebarBanner,
     };
   },
 };

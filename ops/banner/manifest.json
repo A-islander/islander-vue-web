@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "fallbackId": "k4zb5Iu-10",
+  "sidebar": {
+    "rotation": "daily"
+  },
+  "welcome": {
+    "enabled": true,
+    "campaignId": "welcome-202610"
+  },
+  "items": [
+    {
+      "id": "k4zb5Iu-1",
+      "artistId": "k4zb5Iu",
+      "artistName": "岛民 k4zb5Iu",
+      "imageUrl": "https://island-image.oss-cn-beijing.aliyuncs.com/banner/k4zb5Iu_1.png",
+      "placements": ["sidebar", "welcome"],
+      "weight": 1,
+      "enabled": true
+    },
+    {
+      "id": "k4zb5Iu-2",
+      "artistId": "k4zb5Iu",
+      "artistName": "岛民 k4zb5Iu",
+      "imageUrl": "https://island-image.oss-cn-beijing.aliyuncs.com/banner/k4zb5Iu_2.png",
+      "placements": ["sidebar", "welcome"],
+      "weight": 1,
+      "enabled": true
+    },
+    {
+      "id": "k4zb5Iu-3",
+      "artistId": "k4zb5Iu",
+      "artistName": "岛民 k4zb5Iu",
+      "imageUrl": "https://island-image.oss-cn-beijing.aliyuncs.com/banner/k4zb5Iu_3.png",
+      "placements": ["sidebar", "welcome"],
+      "weight": 1,
+      "enabled": true
+    },
+    {
+      "id": "k4zb5Iu-4",
+      "artistId": "k4zb5Iu",
+      "artistName": "岛民 k4zb5Iu",
+      "imageUrl": "https://island-image.oss-cn-beijing.aliyuncs.com/banner/k4zb5Iu_4.png",
+      "placements": ["sidebar", "welcome"],
+      "weight": 1,
+      "enabled": true
+    },
+    {
+      "id": "k4zb5Iu-5",
+      "artistId": "k4zb5Iu",
+      "artistName": "岛民 k4zb5Iu",
+      "imageUrl": "https://island-image.oss-cn-beijing.aliyuncs.com/banner/k4zb5Iu_5.png",
+      "placements": ["sidebar", "welcome"],
+      "weight": 1,
+      "enabled": true
+    },
+    {
+      "id": "k4zb5Iu-6",
+      "artistId": "k4zb5Iu",
+      "artistName": "岛民 k4zb5Iu",
+      "imageUrl": "https://island-image.oss-cn-beijing.aliyuncs.com/banner/k4zb5Iu_6.jpg",
+      "placements": ["sidebar", "welcome"],
+      "weight": 1,
+      "enabled": true
+    },
+    {
+      "id": "k4zb5Iu-7",
+      "artistId": "k4zb5Iu",
+      "artistName": "岛民 k4zb5Iu",
+      "imageUrl": "https://island-image.oss-cn-beijing.aliyuncs.com/banner/k4zb5Iu_7.png",
+      "placements": ["sidebar", "welcome"],
+      "weight": 1,
+      "enabled": true
+    },
+    {
+      "id": "k4zb5Iu-8",
+      "artistId": "k4zb5Iu",
+      "artistName": "岛民 k4zb5Iu",
+      "imageUrl": "https://island-image.oss-cn-beijing.aliyuncs.com/banner/k4zb5Iu_8.jpg",
+      "placements": ["sidebar", "welcome"],
+      "weight": 1,
+      "enabled": true
+    },
+    {
+      "id": "k4zb5Iu-9",
+      "artistId": "k4zb5Iu",
+      "artistName": "岛民 k4zb5Iu",
+      "imageUrl": "https://island-image.oss-cn-beijing.aliyuncs.com/banner/k4zb5Iu_9.png",
+      "placements": ["sidebar", "welcome"],
+      "weight": 1,
+      "enabled": true
+    },
+    {
+      "id": "k4zb5Iu-10",
+      "artistId": "k4zb5Iu",
+      "artistName": "岛民 k4zb5Iu",
+      "imageUrl": "https://island-image.oss-cn-beijing.aliyuncs.com/banner/k4zb5lu_10.jpg",
+      "placements": ["sidebar", "welcome"],
+      "weight": 1,
+      "enabled": true
+    }
+  ]
+}
