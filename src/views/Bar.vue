@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import PixelBarStage from '../features/bar/PixelBarStage.vue'
+import SongBarStage from '../features/bar/SongBarStage.vue'
 import BarSuppliesDrawer from '../features/bar/BarSuppliesDrawer.vue'
 import {
   BarApiError, collectBarItem, createOrderSocket, fetchBackpack, fetchCollectStatus, fetchDrink,
@@ -484,7 +484,7 @@ onBeforeUnmount(() => {
 
     <section class="prototype-grid">
       <div class="stage-column">
-        <PixelBarStage
+        <SongBarStage
           :cue="cue"
           :recipe="selected"
           :appearance="appearance"

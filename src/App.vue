@@ -80,7 +80,7 @@
           <router-link to="/bar">
             <el-menu-item index="bar" style="color: var(--theme-secondary)">
               <el-icon><coffee-cup /></el-icon>
-              <div>海浪之家酒吧</div>
+              <div>海浪之歌酒吧</div>
             </el-menu-item>
           </router-link>
           <a href="http://gitea.islander.top" target="_blank">
@@ -194,7 +194,7 @@
       <router-link to="/bar" @click="mobileDrawerStatus = false">
         <el-menu-item index="bar" style="color: var(--theme-secondary)">
           <el-icon><coffee-cup /></el-icon>
-          <div>海浪之家酒吧</div>
+          <div>海浪之歌酒吧</div>
         </el-menu-item>
       </router-link>
       <a href="http://gitea.islander.top" target="_blank">

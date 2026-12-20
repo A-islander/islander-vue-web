@@ -1,0 +1,65 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import PixelBarStage from './PixelBarStage.vue'
+import type { Appearance, BarEvent, IslandWeather, Recipe } from './types'
+
+const props = defineProps<{
+  cue: BarEvent | null
+  recipe: Recipe | null
+  appearance: Appearance | null
+  localHour: number
+  weather: IslandWeather | null
+  barMode: 'open' | 'stocking' | 'closed'
+  bartenderPresent: boolean
+}>()
+
+const frame = ref<HTMLIFrameElement | null>(null)
+const ready = ref(false)
+const fallback = ref(false)
+let timer = 0
+let serial = 0
+
+function sync() {
+  if (!ready.value) return
+  frame.value?.contentWindow?.postMessage({
+    type: 'song:state', serial, staff: props.bartenderPresent,
+    recipe: props.recipe?.id, action: props.cue?.type, phase: props.cue?.payload?.stage,
+  }, location.origin)
+}
+
+function receive(event: MessageEvent) {
+  if (event.origin !== location.origin || event.source !== frame.value?.contentWindow) return
+  if (event.data?.type === 'song:error') fallback.value = true
+  if (event.data?.type === 'song:ready') {
+    clearTimeout(timer)
+    ready.value = true
+    sync()
+  }
+}
+
+watch(() => props.cue, () => { serial++; sync() })
+watch(() => [props.recipe?.id, props.bartenderPresent], sync)
+onMounted(() => {
+  window.addEventListener('message', receive)
+  timer = window.setTimeout(() => { if (!ready.value) fallback.value = true }, 60000)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('message', receive)
+  clearTimeout(timer)
+})
+</script>
+
+<template>
+  <PixelBarStage v-if="fallback" v-bind="props" />
+  <div v-else class="song-stage" :class="props.barMode">
+    <iframe ref="frame" title="海浪之歌 · 三维酒吧" src="./song-bar.html?stage=bar&amp;v=17#bar" allowfullscreen @error="fallback = true"></iframe>
+    <div v-if="!ready" role="status">正在载入海浪之歌…</div>
+  </div>
+</template>
+
+<style scoped>
+.song-stage { position: relative; width: 100%; aspect-ratio: 16 / 10; min-height: 275px; background: #102831; box-shadow: 0 0 0 2px #76502e, 0 18px 60px #000b; }
+iframe, [role=status] { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+[role=status] { display: grid; place-items: center; background: #102831; color: #ffdb99; }
+.closed iframe { filter: brightness(.68) saturate(.75); }
+</style>
