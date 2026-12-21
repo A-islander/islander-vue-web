@@ -9,6 +9,9 @@ const props = defineProps<{
   appearance: Appearance | null
   localHour: number
   serverClockOffset: number
+  minute: number
+  openMinute: number
+  closeMinute: number
   weather: IslandWeather | null
   barMode: 'open' | 'stocking' | 'closed'
   bartenderPresent: boolean
@@ -24,6 +27,7 @@ function sync() {
   if (!ready.value) return
   frame.value?.contentWindow?.postMessage({
     type: 'song:state', serial, serverTime: Date.now() + props.serverClockOffset, staff: props.bartenderPresent,
+    minute: props.minute, openMinute: props.openMinute, closeMinute: props.closeMinute, mode: props.barMode,
     recipe: props.recipe?.id, action: props.cue?.type, phase: props.cue?.payload?.stage,
   }, location.origin)
 }
@@ -39,7 +43,7 @@ function receive(event: MessageEvent) {
 }
 
 watch(() => props.cue, () => { serial++; sync() })
-watch(() => [props.recipe?.id, props.bartenderPresent, props.serverClockOffset], sync)
+watch(() => [props.recipe?.id, props.bartenderPresent, props.serverClockOffset, props.minute, props.openMinute, props.closeMinute, props.barMode], sync)
 onMounted(() => {
   window.addEventListener('message', receive)
   timer = window.setTimeout(() => { if (!ready.value) fallback.value = true }, 60000)
@@ -53,7 +57,7 @@ onBeforeUnmount(() => {
 <template>
   <PixelBarStage v-if="fallback" v-bind="props" />
   <div v-else class="song-stage" :class="props.barMode">
-    <iframe ref="frame" title="海浪之歌 · 三维酒吧" src="./song-bar.html?stage=bar&amp;v=18#bar" allowfullscreen @error="fallback = true"></iframe>
+    <iframe ref="frame" title="海浪之歌 · 三维酒吧" src="./song-bar.html?stage=bar&amp;v=19#bar" allowfullscreen @error="fallback = true"></iframe>
     <div v-if="!ready" role="status">正在载入海浪之歌…</div>
   </div>
 </template>
