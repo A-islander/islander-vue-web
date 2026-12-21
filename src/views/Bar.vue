@@ -49,7 +49,7 @@ const viewerNow = ref(new Date())
 let socket: WebSocket | null = null
 let dialogueTimer: ReturnType<typeof setTimeout> | null = null
 let dialogueTarget = dialogue.value
-let serverClockOffset = 0
+const serverClockOffset = ref(0)
 let clockTimer: ReturnType<typeof setInterval> | null = null
 let environmentTimer: ReturnType<typeof setInterval> | null = null
 
@@ -151,7 +151,7 @@ async function loadEnvironment() {
   try {
     const result = await fetchIslandEnvironment()
     environment.value = result
-    serverClockOffset = result.time?.server_time ? result.time.server_time * 1000 - Date.now() : 0
+    serverClockOffset.value = result.time?.server_time ? result.time.server_time * 1000 - Date.now() : 0
     localStorage.setItem('islander.environment', JSON.stringify(result))
   } catch (reason) {
     const cached = localStorage.getItem('islander.environment')
@@ -160,7 +160,7 @@ async function loadEnvironment() {
     }
     console.warn('island environment load failed', reason)
   } finally {
-    viewerNow.value = new Date(Date.now() + serverClockOffset)
+    viewerNow.value = new Date(Date.now() + serverClockOffset.value)
   }
 }
 
@@ -403,12 +403,12 @@ onMounted(async () => {
   const archivedId = Number(new URLSearchParams(location.search).get('drink') || 0)
   if (archivedId > 0) void loadDrinkArchive(archivedId, true)
   else showDialogue(sceneGreeting())
-  clockTimer = setInterval(() => { viewerNow.value = new Date(Date.now() + serverClockOffset) }, 30000)
+  clockTimer = setInterval(() => { viewerNow.value = new Date(Date.now() + serverClockOffset.value) }, 30000)
   environmentTimer = setInterval(loadEnvironment, 5 * 60 * 1000)
   document.addEventListener('visibilitychange', refreshViewerClock)
 })
 function refreshViewerClock() {
-  if (!document.hidden) viewerNow.value = new Date(Date.now() + serverClockOffset)
+  if (!document.hidden) viewerNow.value = new Date(Date.now() + serverClockOffset.value)
 }
 watch(barMode, (mode, previous) => {
   if (mode !== previous && stage.value === 'menu') showDialogue(sceneGreeting(mode))
@@ -489,6 +489,7 @@ onBeforeUnmount(() => {
           :recipe="selected"
           :appearance="appearance"
           :local-hour="localHour"
+          :server-clock-offset="serverClockOffset"
           :weather="currentWeather"
           :bar-mode="barMode"
           :bartender-present="bartenderPresent"
