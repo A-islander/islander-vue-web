@@ -61,5 +61,4 @@ onBeforeUnmount(() => {
 .song-stage { position: relative; width: 100%; aspect-ratio: 16 / 10; min-height: 275px; background: #102831; box-shadow: 0 0 0 2px #76502e, 0 18px 60px #000b; }
 iframe, [role=status] { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 [role=status] { display: grid; place-items: center; background: #102831; color: #ffdb99; }
-.closed iframe { filter: brightness(.68) saturate(.75); }
 </style>
