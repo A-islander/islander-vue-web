@@ -12,6 +12,24 @@ import type {
 } from '../features/bar/types'
 import store from '../store'
 
+// Local preview uses the real stage and controls but never sends an order.
+const preview = process.env.NODE_ENV === 'development' && new URLSearchParams(location.search).get('preview') === '1'
+const previewMenu: Recipe[] = [
+  ['海角黄昏', '摇和', '盐边与柠檬，像黄昏时吹来的海风。'],
+  ['海浪之歌', '摇和', '菠萝汁、蓝柑糖浆和椰浆，一层轻柔的白色浪花。'],
+  ['薄荷海风', '直调', '新鲜薄荷和青柠，配一条清透的长冰。'],
+  ['日出贝壳', '分层', '沿勺背慢慢注入，让日出的颜色留在杯里。'],
+  ['灯塔守望者', '搅拌', '一块大方冰，一抹清香的橙皮。'],
+].map(([name, technique, story], i) => ({ id: i+1, name, technique, story, status: 'available', missing: [], order_count: 0 }))
+const speed = ref(1)
+const job = ref(0)
+const cancel = ref(0)
+let busyUntil = 0
+let served = false
+let sequence = 0
+let fallback = false
+let animating = false
+let completed: BarEvent | null = null
 const recipes = ref<Recipe[]>([])
 const selectedId = ref(2)
 const loading = ref(true)
@@ -20,10 +38,22 @@ const error = ref('')
 // Vuex store was created. Prefer the freshest persisted value for bar requests.
 const token = computed(() => String(localStorage.getItem('token') || store.getters.getAuthToken || '').trim())
 const cue = ref<BarEvent | null>(null)
-const dialogue = ref('这么大的雨还来喝酒？……坐吧，窗边漏水。')
-const dialogueTyping = ref(false)
 const mobileMenuOpen = ref(false)
 const stage = ref<'menu' | 'performing' | 'result' | 'failed'>('menu')
+// There is exactly one live slot. Menu browsing never replaces its recipe.
+const currentDrink = ref<Recipe | null>(null)
+const busy = computed(() => stage.value === 'performing')
+const speech = ref<{ speaker: string; text: string } | null>(null)
+let speechTimer: ReturnType<typeof setTimeout> | undefined
+function dismissSpeech() {
+  clearTimeout(speechTimer)
+  speech.value = null
+}
+function say(text: string, speaker = '岛民娘', duration = 3400) {
+  clearTimeout(speechTimer)
+  speech.value = { speaker, text }
+  speechTimer = setTimeout(dismissSpeech, duration)
+}
 const appearance = ref<Appearance | null>(null)
 const drinkDetail = ref<any>(null)
 const drinkTrace = ref<any>(null)
@@ -47,8 +77,6 @@ const submittingType = ref(0)
 const environment = ref<IslandEnvironment | null>(null)
 const viewerNow = ref(new Date())
 let socket: WebSocket | null = null
-let dialogueTimer: ReturnType<typeof setTimeout> | null = null
-let dialogueTarget = dialogue.value
 const serverClockOffset = ref(0)
 let clockTimer: ReturnType<typeof setInterval> | null = null
 let environmentTimer: ReturnType<typeof setInterval> | null = null
@@ -63,6 +91,7 @@ const viewerMinutes = computed(() => viewerNow.value.getHours() * 60 + viewerNow
 const openMinutes = computed(() => parseClockMinutes(environment.value?.bar_business_hours?.open_time, 18 * 60))
 const closeMinutes = computed(() => parseClockMinutes(environment.value?.bar_business_hours?.close_time, 2 * 60))
 const barMode = computed<'open' | 'stocking' | 'closed'>(() => {
+  if (preview) return 'open'
   const now = viewerMinutes.value
   const open = openMinutes.value
   const close = closeMinutes.value
@@ -80,45 +109,15 @@ const currentWeather = computed(() => environment.value?.weather?.current || nul
 const speakerName = computed(() => bartenderPresent.value ? '岛民娘' : '门边的木牌')
 const venueStateLabel = computed(() => barMode.value === 'open' ? '营业中' : barMode.value === 'stocking' ? '备货中' : '休息中')
 const orderActionLabel = computed(() => {
+  if (busy.value) return '正在制作中 · 问问进度'
+  if (preview) return '制作一杯'
   if (barMode.value === 'stocking') return `备货中，${environment.value?.bar_business_hours?.open_time || '18:00'} 营业`
   if (barMode.value === 'closed') return `休息中，${environment.value?.bar_business_hours?.open_time || '18:00'} 再来`
   return token.value ? '请岛民娘调一杯' : '登录后点一杯'
 })
 
-function stopDialogueTyping(reveal = false) {
-  if (dialogueTimer) clearTimeout(dialogueTimer)
-  dialogueTimer = null
-  dialogueTyping.value = false
-  if (reveal) dialogue.value = dialogueTarget
-}
-
-function showDialogue(text: unknown, immediate = false) {
-  const next = String(text || '')
-  if (next === dialogueTarget && (dialogueTyping.value || dialogue.value === next)) return
-  stopDialogueTyping()
-  dialogueTarget = next
-  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  if (immediate || reduceMotion || !next) {
-    dialogue.value = next
-    return
-  }
-
-  const characters = Array.from(next)
-  let index = 0
-  dialogue.value = ''
-  dialogueTyping.value = true
-  const typeNext = () => {
-    const character = characters[index++]
-    dialogue.value += character
-    if (index >= characters.length) {
-      dialogueTyping.value = false
-      dialogueTimer = null
-      return
-    }
-    const delay = /[。！？!?…]/.test(character) ? 180 : /[，、；：,]/.test(character) ? 95 : 42
-    dialogueTimer = setTimeout(typeNext, delay)
-  }
-  typeNext()
+function showDialogue(text: unknown) {
+  if (text) say(String(text), speakerName.value, 6000)
 }
 
 const selected = computed(() => recipes.value.find(item => item.id === selectedId.value) || null)
@@ -136,6 +135,11 @@ const colorByRecipe: Record<number, string> = {
 }
 
 async function loadMenu() {
+  if (preview) {
+    recipes.value = previewMenu
+    loading.value = false
+    return
+  }
   loading.value = true
   try {
     recipes.value = await fetchMenu()
@@ -224,7 +228,9 @@ function selectRecipe(recipe: Recipe) {
     extrasPickerOpen.value = false
   }
   selectedId.value = recipe.id
-  showDialogue(barMode.value === 'open' ? recipe.story : sceneGreeting())
+  if (busy.value) return
+  if (barMode.value !== 'open') showDialogue(sceneGreeting())
+  else dismissSpeech()
 }
 
 function updateExtraQuantity(typeId: number, quantity: number) {
@@ -322,10 +328,13 @@ const sourceNotes = computed<string[]>(() => {
   return [...new Set<string>(notes.filter(Boolean))].slice(0, 4)
 })
 
+let archiveRevision = 0
 async function loadDrinkArchive(id: number, present = false) {
+  const revision = ++archiveRevision
   detailLoading.value = true
   try {
     const [detail, trace] = await Promise.all([fetchDrink(id), fetchTrace(id)])
+    if (revision !== archiveRevision) return
     drinkDetail.value = detail
     drinkTrace.value = trace
     if (present && detail?.drink) {
@@ -338,8 +347,47 @@ async function loadDrinkArchive(id: number, present = false) {
   } catch (reason) {
     console.warn('drink archive load failed', reason)
   } finally {
-    detailLoading.value = false
+    if (revision === archiveRevision) detailLoading.value = false
   }
+}
+
+function beginAnimation() {
+  if (job.value || fallback || !currentDrink.value || !previewMenu.some(item => item.id === currentDrink.value?.id)) return
+  animating = true
+  job.value = ++sequence
+  dismissSpeech()
+}
+
+function onPerformance(data: { job: number; status: string; phase: string; line?: string }) {
+  if (!animating || data.job !== job.value || !busy.value) return
+  if (data.status === 'playing' && data.line && performance.now() >= busyUntil) say(data.line, '岛民娘', 3900)
+  if (data.status === 'served') {
+    served = true
+    say(data.line || '调好了，请慢用～', '岛民娘', 6800)
+  }
+  if (['done', 'error', 'unsupported'].includes(data.status)) {
+    animating = false
+    if (data.status !== 'done' && preview) {
+      completed = null
+      receive({type:'order.failed', payload:{reason:'三维动画没有加载完成，请刷新后重试。'}})
+      return
+    }
+    if (completed) finishOrder(completed)
+    if (data.status !== 'done') say('动画暂时没有播完。')
+  }
+}
+function onFallback() {
+  fallback = true
+  if (animating) onPerformance({job: job.value, status: 'error', phase: ''})
+}
+function finishOrder(event: BarEvent) {
+  completed = null
+  stage.value = 'result'
+  appearance.value = event.payload.drink?.appearance_snapshot || event.payload.appearance_snapshot || appearance.value
+  if (!served) showDialogue(event.payload.drink?.description || event.payload.description || '好了，你的' + currentDrink.value?.name + '。别洒了。')
+  const drinkId = Number(event.payload.drink?.id || 0)
+  if (drinkId && !preview) void loadDrinkArchive(drinkId)
+  if (!preview) void loadSupplies()
 }
 
 function receive(event: BarEvent) {
@@ -347,20 +395,23 @@ function receive(event: BarEvent) {
   if (!compatibilityLine) cue.value = { ...event, ts: event.ts || Date.now() }
 
   if (event.type === 'order.accepted') {
+    beginAnimation()
     stage.value = 'performing'
-    showDialogue(`「${selected.value?.name}」？算你会挑。等着，别催。`)
+    if (!animating) showDialogue(`「${currentDrink.value?.name}」？算你会挑。等着，别催。`)
   } else if (event.type === 'bartender.say') {
-    showDialogue(event.payload.text)
+    if (!animating && !served) showDialogue(event.payload.text)
   } else if (event.type === 'action.start' || event.type === 'action.technique') {
-    showDialogue(event.payload.text)
+    if (!animating && !served) showDialogue(event.payload.text)
   } else if (event.type === 'order.completed') {
-    stage.value = 'result'
-    appearance.value = event.payload.drink?.appearance_snapshot || event.payload.appearance_snapshot || appearance.value
-    showDialogue(event.payload.drink?.description || event.payload.description || `好了，你的${selected.value?.name}。别洒了。`)
-    const drinkId = Number(event.payload.drink?.id || 0)
-    if (drinkId) void loadDrinkArchive(drinkId)
-    void loadSupplies()
+    beginAnimation()
+    if (animating) completed = event
+    else finishOrder(event)
   } else if (event.type === 'order.failed') {
+    cancel.value = job.value
+    job.value = 0
+    animating = false
+    dismissSpeech()
+    currentDrink.value = null
     stage.value = 'failed'
     showDialogue(event.payload.reason === 'unauthorized'
       ? '本地保存的登录信息已经失效，请重新同步岛民岛的饼干。'
@@ -369,20 +420,70 @@ function receive(event: BarEvent) {
 }
 
 function startLiveOrder() {
-  if (!selected.value || !token.value.trim() || !canOrder.value) return
+  if (busy.value) {
+    mobileMenuOpen.value = false
+    busyUntil = performance.now() + 2700
+    say('正在制作中，稍等一下哦～', '岛民娘', 2700)
+    return
+  }
+  if (!selected.value || (!preview && !token.value.trim()) || !canOrder.value) return
   clearPerformance()
+  drinkDetail.value = null
+  drinkTrace.value = null
+  appearance.value = null
+  currentDrink.value = selected.value
   stage.value = 'performing'
   showDialogue('正在把点单递给岛民娘……')
   mobileMenuOpen.value = false
-  socket = createOrderSocket(
-    token.value.trim(), selected.value.id, selectedExtras.value.map(extra => ({ ...extra })), orderMessage.value.trim(),
-    receive, () => { socket = null },
-  )
+  if (preview) {
+    if (fallback) {
+      receive({type:'order.failed', payload:{reason:'请启用 WebGL 后重新试调。'}})
+      return
+    }
+    receive({ type: 'order.accepted', payload: {} })
+    receive({ type: 'order.completed', payload: {} })
+    return
+  }
+  try {
+    const active = createOrderSocket(
+      token.value.trim(), currentDrink.value.id, selectedExtras.value.map(extra => ({ ...extra })), orderMessage.value.trim(),
+      event => {
+        if (socket !== active || !busy.value) return
+        receive(event)
+        if (event.type === 'order.completed' || event.type === 'order.failed') {
+          socket = null
+          active.close()
+        }
+      },
+      () => {
+        if (socket !== active) return
+        socket = null
+        if (busy.value) disconnected()
+      },
+    )
+    socket = active
+  } catch {
+    disconnected()
+  }
+}
+
+function disconnected() {
+  receive({ type: 'order.failed', payload: { reason: '点单连接断开了，请先确认这杯是否已做好。' } })
 }
 
 function clearPerformance() {
-  socket?.close()
+  completed = null
+  job.value = 0
+  busyUntil = 0
+  served = false
+  animating = false
+  dismissSpeech()
+  archiveRevision++
+  detailLoading.value = false
+  currentDrink.value = null
+  const active = socket
   socket = null
+  active?.close()
 }
 
 function backToMenu() {
@@ -394,17 +495,18 @@ function backToMenu() {
   drinkTrace.value = null
   selectedExtras.value = []
   orderMessage.value = '听一听今晚的海。'
-  showDialogue(selected.value?.story || '选一杯吧。')
+  say('还想试试哪一杯？')
 }
 
 onMounted(async () => {
   document.documentElement.classList.add('bar-route-active')
-  await Promise.all([loadMenu(), loadCollectStatus(), loadSupplies(), loadEnvironment()])
+  if (preview) await loadMenu()
+  else await Promise.all([loadMenu(), loadCollectStatus(), loadSupplies(), loadEnvironment()])
   const archivedId = Number(new URLSearchParams(location.search).get('drink') || 0)
-  if (archivedId > 0) void loadDrinkArchive(archivedId, true)
+  if (!preview && archivedId > 0) void loadDrinkArchive(archivedId, true)
   else showDialogue(sceneGreeting())
   clockTimer = setInterval(() => { viewerNow.value = new Date(Date.now() + serverClockOffset.value) }, 30000)
-  environmentTimer = setInterval(loadEnvironment, 5 * 60 * 1000)
+  if (!preview) environmentTimer = setInterval(loadEnvironment, 5 * 60 * 1000)
   document.addEventListener('visibilitychange', refreshViewerClock)
 })
 function refreshViewerClock() {
@@ -415,7 +517,6 @@ watch(barMode, (mode, previous) => {
 })
 onBeforeUnmount(() => {
   clearPerformance()
-  stopDialogueTyping()
   if (clockTimer) clearInterval(clockTimer)
   if (environmentTimer) clearInterval(environmentTimer)
   document.removeEventListener('visibilitychange', refreshViewerClock)
@@ -426,7 +527,7 @@ onBeforeUnmount(() => {
 <template>
   <main class="page-shell">
     <header class="masthead">
-      <div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="brand-mark" aria-hidden="true"><img src="@/assets/song-of-waves.svg" alt="" /></div>
       <div>
         <h1>海浪之歌</h1>
       </div>
@@ -475,7 +576,7 @@ onBeforeUnmount(() => {
     </section>
 
     <button class="mobile-menu-trigger" @click="mobileMenuOpen = true">
-      <span><small>TONIGHT'S MENU</small>今夜酒单</span>
+      <span class="menu-mobile-title"><small>TONIGHT'S MENU</small>今夜酒单</span>
       <b>{{ selected?.name || '选一杯' }}</b>
       <i>↑</i>
     </button>
@@ -485,8 +586,11 @@ onBeforeUnmount(() => {
     <section class="prototype-grid">
       <div class="stage-column">
         <SongBarStage
+          :job="job" :cancel="cancel" :speed="speed"
+          @performance="onPerformance" @fallback="onFallback"
           :cue="cue"
-          :recipe="selected"
+          :speech="speech"
+          :recipe="currentDrink || selected"
           :appearance="appearance"
           :local-hour="localHour"
           :server-clock-offset="serverClockOffset"
@@ -497,16 +601,8 @@ onBeforeUnmount(() => {
           :bar-mode="barMode"
           :bartender-present="bartenderPresent"
         />
-        <div class="dialogue-box" :class="[{ result: stage === 'result' }, `venue-${barMode}`]">
-          <div class="speaker">
-            <span class="portrait-dot"></span>
-            {{ speakerName }}
-            <small class="venue-state">{{ venueStateLabel }}</small>
-          </div>
-          <p>{{ dialogue }}<i v-if="dialogueTyping" class="typing-cursor" aria-hidden="true"></i></p>
-          <button v-if="stage === 'result' || stage === 'failed'" class="text-button" @click="backToMenu">回到酒单 ↗</button>
-        </div>
-        <nav class="mobile-player-actions" aria-label="玩家操作">
+        <button v-if="stage === 'result' || stage === 'failed'" class="text-button" @click="backToMenu">回到酒单 ↗</button>
+        <nav v-if="!preview" class="mobile-player-actions" aria-label="玩家操作">
           <button
             class="player-action collect-player-action"
             :class="{ active: collectPanelOpen }"
@@ -569,7 +665,7 @@ onBeforeUnmount(() => {
         <div class="panel-heading">
           <div>
             <p class="eyebrow">TONIGHT'S MENU</p>
-            <h2>今夜酒单</h2>
+            <h2><img class="menu-wave" src="@/assets/song-of-waves.svg" alt="" />今夜酒单</h2>
           </div>
           <div class="panel-actions">
             <button class="refresh" :disabled="loading" @click="loadMenu" title="刷新酒单">↻</button>
@@ -584,18 +680,25 @@ onBeforeUnmount(() => {
             v-for="recipe in recipes"
             :key="recipe.id"
             class="recipe-card"
+            :aria-pressed="recipe.id === selectedId"
             :class="{ active: recipe.id === selectedId, unavailable: recipe.status !== 'available' }"
             @click="selectRecipe(recipe)"
           >
             <span class="drink-swatch" :style="{ '--drink': colorByRecipe[recipe.id] }"></span>
             <span class="recipe-copy">
               <strong>{{ recipe.name }}</strong>
-              <small>{{ recipe.technique }} · 今夜第 {{ recipe.order_count + 1 }} 杯</small>
+              <small>{{ recipe.technique }}<template v-if="!preview"> · 今夜第 {{ recipe.order_count + 1 }} 杯</template></small>
             </span>
             <span class="card-arrow">›</span>
           </button>
         </div>
 
+        <div v-if="preview" class="preview-tools">
+          <span>本地试调 · 不扣库存</span>
+          <div role="group" aria-label="动画速度">
+            <button v-for="rate in [1,4,16]" :key="rate" :aria-pressed="speed === rate" @click="speed = rate">{{rate}}×</button>
+          </div>
+        </div>
         <article v-if="selected" class="selected-note">
           <div class="note-topline"><span>NO. 0{{ selected.id }}</span><span>{{ barMode === 'open' ? selected.status === 'available' ? '可调制' : '今日无货' : venueStateLabel }}</span></div>
           <h3>{{ selected.name }}</h3>
@@ -603,7 +706,7 @@ onBeforeUnmount(() => {
           <div class="technique"><span>手法</span><b>{{ selected.technique }}</b></div>
         </article>
 
-        <section class="custom-order">
+        <section v-if="!preview" class="custom-order">
           <div class="custom-heading">
             <div><small>CUSTOM MIX</small><strong>给这杯加点东西</strong></div>
             <button type="button" :class="{ active: extrasPickerOpen }" @click="extrasPickerOpen = !extrasPickerOpen">
@@ -655,7 +758,7 @@ onBeforeUnmount(() => {
         </section>
 
         <div class="action-area">
-          <button class="primary-action" :disabled="!canOrder || !token.trim()" @click="startLiveOrder">
+          <button class="primary-action" :class="{ busy }" :disabled="!busy && (!canOrder || (!preview && !token.trim()))" @click="startLiveOrder">
             <span>{{ orderActionLabel }}</span>
           </button>
         </div>
@@ -720,27 +823,14 @@ onBeforeUnmount(() => {
 .collect-result small { color: #8cc8c2; font: 10px ui-monospace, monospace; }
 .collect-error { color: #efb09c; font-size: 11px; line-height: 1.5; }
 .collect-action { min-width: 150px; padding: 11px 13px; border: 1px solid #c08a48; background: #a6673f; box-shadow: 3px 3px 0 #4d2927; color: #fff4df; cursor: pointer; font-weight: 900; white-space: nowrap; }
-.brand-mark { width: 50px; height: 50px; position: relative; background: var(--sea); border: 2px solid var(--brass); box-shadow: inset 0 0 0 3px var(--ink); }
-.brand-mark i { position: absolute; left: 9px; width: 29px; height: 3px; background: var(--foam); }
-.brand-mark i:nth-child(1) { top: 15px; width: 18px; }
-.brand-mark i:nth-child(2) { top: 23px; left: 17px; }
-.brand-mark i:nth-child(3) { top: 31px; width: 23px; }
+.brand-mark { display:grid; place-items:center; width:50px; height:50px; background:#054749; border:2px solid var(--brass); border-radius:50%; }
+.brand-mark img { width:76%; }
+.menu-wave { width:1.22em; vertical-align:middle; margin-right:.32em; }
+.menu-mobile-title { padding-left:36px; background:url('~@/assets/song-of-waves.svg') left center / 28px auto no-repeat; }
 .eyebrow { margin: 0 0 3px; font: 700 10px/1.2 ui-monospace, monospace; letter-spacing: .17em; color: var(--brass); }
 h1 { margin: 0; font-size: clamp(25px, 3vw, 40px); line-height: 1; letter-spacing: .12em; color: var(--paper); }
 .prototype-grid { display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(330px, .85fr); gap: 34px; align-items: start; }
 .stage-column { min-width: 0; }
-.dialogue-box { position: relative; min-height: 122px; margin: 18px 12px 0; padding: 19px 22px 17px; background: #102631; border: 1px solid #52707a; box-shadow: inset 4px 0 var(--coral), 8px 8px 0 #030a0e; }
-.dialogue-box::before { content: ''; position: absolute; top: -8px; left: 46px; width: 14px; height: 14px; background: #102631; border-left: 1px solid #52707a; border-top: 1px solid #52707a; transform: rotate(45deg); }
-.dialogue-box.result { box-shadow: inset 4px 0 var(--lamp), 8px 8px 0 #030a0e; }
-.speaker { display: flex; align-items: center; gap: 7px; color: var(--lamp); font-weight: 900; font-size: 15px; }
-.venue-state { margin-left: auto; padding: 3px 6px; border: 1px solid #49626a; color: var(--foam); font: 8px ui-monospace, monospace; letter-spacing: .1em; }
-.venue-closed .portrait-dot { background: #718c93; box-shadow: 4px -4px 0 #314d56; }
-.venue-closed .venue-state { color: #7f999f; }
-.venue-stocking .venue-state { border-color: #76502e; color: var(--brass); }
-.portrait-dot { width: 10px; height: 10px; background: var(--coral); box-shadow: 4px -4px 0 #f0aa7b; }
-.dialogue-box p { margin: 10px 0 0; color: var(--paper); font-size: clamp(15px, 1.3vw, 18px); line-height: 1.8; letter-spacing: .04em; }
-.typing-cursor { display: inline-block; width: .55em; height: 1em; margin-left: .18em; vertical-align: -.12em; background: var(--lamp); animation: cursor-blink .7s steps(1) infinite; }
-@keyframes cursor-blink { 50% { opacity: 0; } }
 .text-button { float: right; margin-top: 5px; padding: 0; border: 0; background: transparent; color: var(--foam); cursor: pointer; }
 .drink-archive { margin: 24px 12px 0; padding: 20px; border: 1px solid #49626a; background: #0b1d25; box-shadow: 8px 8px 0 #030a0e; }
 .archive-heading { display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 13px; border-bottom: 1px dashed #49626a; }
@@ -760,24 +850,12 @@ h1 { margin: 0; font-size: clamp(25px, 3vw, 40px); line-height: 1; letter-spacin
 .drink-extras span { padding: 5px 8px; background: #173743; color: var(--foam); font-size: 10px; }
 .drink-extras b { margin-left: 5px; color: var(--lamp); font-weight: 500; }
 
-.menu-panel { padding: 22px; background: #0b1d25; border: 1px solid #435c65; box-shadow: 12px 12px 0 #030a0e; }
-.panel-heading { display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 16px; border-bottom: 1px dashed #49626a; }
 .panel-actions { display: flex; gap: 7px; }
 h2 { margin: 0; font-size: 27px; letter-spacing: .14em; }
 .refresh { width: 36px; height: 36px; border: 1px solid #49626a; background: var(--sea-deep); color: var(--foam); cursor: pointer; font: 21px monospace; }
 .drawer-close, .mobile-menu-trigger, .drawer-backdrop { display: none; }
-.recipe-list { display: grid; gap: 7px; margin: 16px 0; }
-.recipe-card { display: grid; grid-template-columns: 30px 1fr 16px; gap: 11px; align-items: center; width: 100%; padding: 10px; text-align: left; background: transparent; border: 1px solid transparent; cursor: pointer; transition: transform .12s steps(2), background .12s; }
-.recipe-card:hover { background: #102c37; transform: translateX(3px); }
-.recipe-card.active { background: #173743; border-color: #64818a; box-shadow: inset 3px 0 var(--coral); }
 .recipe-card.unavailable { opacity: .42; }
-.drink-swatch { width: 19px; height: 27px; align-self: center; background: linear-gradient(to bottom, transparent 0 5px, var(--drink) 5px 22px, transparent 22px); border: 2px solid #839ca0; clip-path: polygon(10% 0, 90% 0, 78% 100%, 22% 100%); image-rendering: pixelated; }
-.recipe-copy { display: grid; gap: 3px; }
-.recipe-copy strong { color: var(--paper); font-size: 14px; letter-spacing: .08em; }
-.recipe-copy small { color: #7f999f; font: 10px ui-monospace, monospace; }
 .card-arrow { color: var(--brass); font: 22px monospace; }
-.selected-note { position: relative; margin-top: 20px; padding: 17px; background: #dfd3b9; color: #182a2f; box-shadow: 5px 5px 0 #76502e; transform: rotate(-.35deg); }
-.selected-note::after { content: ''; position: absolute; right: 7px; bottom: 7px; width: 23px; height: 23px; border-right: 2px solid #a6673f; border-bottom: 2px solid #a6673f; }
 .note-topline { display: flex; justify-content: space-between; color: #8b5637; font: 9px ui-monospace, monospace; letter-spacing: .12em; }
 .selected-note h3 { margin: 12px 0 8px; font-size: 22px; letter-spacing: .1em; }
 .selected-note p { min-height: 45px; margin: 0; font-size: 12px; line-height: 1.7; }
@@ -809,9 +887,6 @@ h2 { margin: 0; font-size: 27px; letter-spacing: .14em; }
 .extra-chips small { margin-left: 4px; color: var(--lamp); }
 .custom-order textarea { width: 100%; min-height: 49px; resize: vertical; padding: 8px; border: 1px solid #314d56; outline: 0; background: #07141c; color: var(--paper); font: 10px/1.5 ui-monospace, monospace; }
 .custom-order textarea:focus { border-color: var(--foam); }
-.action-area { display: grid; gap: 9px; margin-top: 22px; }
-.primary-action { border: 0; cursor: pointer; }
-.primary-action { display: flex; align-items: center; justify-content: space-between; padding: 13px 15px; background: var(--coral); box-shadow: 4px 4px 0 #702d2a; color: #fff4df; }
 .primary-action span { font-weight: 900; letter-spacing: .1em; }
 button:disabled { cursor: not-allowed; opacity: .38; }
 .api-error { margin: 14px 0; padding: 10px; color: #efb09c; background: #411f25; font-size: 11px; line-height: 1.5; }
@@ -820,6 +895,30 @@ button:disabled { cursor: not-allowed; opacity: .38; }
 .loading-lines i:nth-child(2) { width: 77%; animation-delay: .15s; }
 .loading-lines i:nth-child(3) { width: 56%; animation-delay: .3s; }
 @keyframes loading { 50% { background: #2f6170; } }
+
+/* Share the inset navy rail and warm selected pill with the camera controls. */
+.menu-panel { padding: 16px; border-radius: 28px; border: 1px solid #ffffff30; background: #102831e0; box-shadow: 0 12px 30px #0003; }
+.panel-heading { display: flex; justify-content: space-between; padding: 3px 6px 12px; border: none; align-items: center; }
+.panel-heading h2 { font: 600 19px system-ui; letter-spacing: .07em; }
+.panel-heading .eyebrow { display: none; }
+.panel-heading button, .custom-heading button { border-radius: 22px; background: transparent; border-color: #ffffff30; color: #fff1ce; }
+.recipe-list { display: grid; gap: 2px; margin: 0; padding: 4px; background: #111e35cf; border: 1px solid #ffffff30; border-radius: 28px; }
+.recipe-card { display: grid; gap: 11px; align-items: center; width: 100%; text-align: left; background: transparent; cursor: pointer; transition: background .12s; padding: 9px 13px; border: none; border-radius: 24px; color: #fff1ce; grid-template-columns: 18px 1fr 14px; }
+.recipe-card:hover, .recipe-card.active, .panel-heading button:hover { transform: none; background: #ffdb99; color: #342433; box-shadow: none; }
+.recipe-copy { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.recipe-copy strong, .recipe-copy small, .card-arrow { color: inherit; letter-spacing: 0; font-family: system-ui; }
+.recipe-copy strong { font-size: 13px; font-weight: 500; }
+.recipe-copy small { font-size: 10px; opacity: .75; }
+.drink-swatch { align-self: center; border: 2px solid; clip-path: polygon(10% 0, 90% 0, 78% 100%, 22% 100%); width: 14px; height: 19px; border-color: currentColor; background: linear-gradient(transparent 28%,var(--drink) 28%); }
+.action-area { display: grid; margin-top: 12px; }
+button.primary-action { display: flex; align-items: center; border: 0; cursor: pointer; justify-content: space-between; padding: 13px 15px; background: var(--coral); box-shadow: 4px 4px 0 #702d2a; color: #fff4df; }
+.primary-action.busy { background: #146c65; color: #fff1ce; }
+.primary-action:not(:disabled):hover { filter: brightness(1.08); }
+.selected-note { position: relative; margin-top: 20px; padding: 17px; color: #182a2f; border-radius: 19px; background: #fff1ce; box-shadow: none; transform: none; }
+.preview-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: #ffdb99; margin: 12px 4px; }
+.preview-tools div { border: 1px solid #ffffff30; border-radius: 22px; padding: 3px; }
+.preview-tools button { background: transparent; border: none; border-radius: 20px; padding: 6px 9px; cursor: pointer; color: #fff1ce; }
+.preview-tools button[aria-pressed=true] { color: #342433; background: #ffdb99; }
 
 @media (max-width: 920px) {
   .page-shell { width: 100%; padding: 16px 12px 84px; }
@@ -854,7 +953,6 @@ button:disabled { cursor: not-allowed; opacity: .38; }
   .extra-picker article { grid-template-columns: 1fr; }
   .source-choice { grid-column: 1; }
   .recipe-list { grid-template-columns: 1fr; max-height: 174px; overflow: auto; }
-  .dialogue-box { margin: 12px 5px 0; padding: 15px 16px; min-height: 130px; }
   .drink-archive { margin: 18px 5px 0; padding: 15px; }
   .archive-grid { grid-template-columns: 1fr; gap: 16px; }
 }

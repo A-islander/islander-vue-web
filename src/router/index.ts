@@ -59,7 +59,7 @@ const routes: Array<RouteRecordRaw> = [
     name: 'Bar',
     component: () => import('../views/Bar.vue'),
     meta: {
-      title: "海浪之歌酒吧",
+      title: "海浪之歌",
       layout: "fullscreen"
     }
   },

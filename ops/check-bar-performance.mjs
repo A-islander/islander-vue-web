@@ -1,0 +1,54 @@
+// Exercise the Vue menu, actual embedded asset bundle and pose sampling.
+// Suppress rasterization in CI. Inspect lighting and appearance separately.
+import {chromium} from '../../islander-bar-three/node_modules/playwright-core/index.mjs'
+import assert from 'node:assert/strict'
+const browser=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--enable-unsafe-swiftshader']})
+try {
+ const p=await browser.newPage({viewport:{width:1240,height:810}})
+ const errors=[]
+ p.on('pageerror',e=>errors.push(e.message))
+ p.on('websocket',ws=>assert(!ws.url().includes('/ws/bar/order')))
+ await p.addInitScript(()=>{
+  if(window===parent){
+   window.phases=[]
+   addEventListener('message',({data})=>{if(data?.type==='song:performance')window.phases.push(data)})
+   return
+  }
+  const gl=WebGL2RenderingContext.prototype
+  for(const name of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced'])gl[name]=()=>{}
+  let now=0
+  window.requestAnimationFrame=cb=>setTimeout(()=>cb(now+=125),12)
+ })
+ await p.goto('http://127.0.0.1:'+(process.env.PORT||8137)+'/?preview=1#/bar',{waitUntil:'domcontentloaded'})
+ await p.waitForSelector('.recipe-card')
+ await p.waitForSelector('.song-stage .loading',{state:'detached',timeout:90000})
+ await p.locator('.preview-tools button').last().click()
+ const frame=p.frames().find(f=>f.url().includes('song-bar.html'))
+ const names=['Cape','Wave','Breeze','Dawn','Beacon']
+ let job=0
+ for(const i of [1,2,3,4,0,1]){
+  job++
+  await p.locator('.recipe-card').nth(i).click()
+  await p.locator('.primary-action').click()
+  await p.waitForSelector('.primary-action.busy')
+  assert.equal(await p.locator('.phase-line,.dialogue-box').count(),0)
+  if(job===1){
+   await p.locator('.primary-action').click()
+   await p.waitForSelector('.speech')
+   await frame.locator('#host').click()
+   await frame.locator('#bar').click()
+  }
+  await p.waitForFunction(j=>phases.some(x=>x.job===j&&['done','error'].includes(x.status)),job,{timeout:90000})
+  const events=await p.evaluate(j=>phases.filter(x=>x.job===j),job)
+  assert.equal(events.at(-1).status,'done')
+  assert(events.some(e=>e.phase.startsWith('取自')&&e.line?.includes('拿')))
+  assert(events.find(e=>e.status==='served').line.startsWith(['海角黄昏','海浪之歌','薄荷海风','日出贝壳','灯塔守望者'][i]))
+  assert.equal(events.filter(e=>e.status==='served'&&e.seat==='B3').length,1)
+  assert.equal(await frame.locator('canvas').first().getAttribute('data-drink'),names[i])
+  assert(events.some(e=>e.phase.includes('取自')))
+  assert(events.some(e=>e.phase.includes('冲洗')))
+  await p.waitForSelector('.primary-action:not(.busy)')
+  console.log(job,names[i],events.at(-1).phase)
+ }
+ assert.deepEqual(errors,[])
+}finally{await browser.close()}

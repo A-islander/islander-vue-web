@@ -79,8 +79,8 @@
           </router-link>
           <router-link to="/bar">
             <el-menu-item index="bar" style="color: var(--theme-secondary)">
-              <el-icon><coffee-cup /></el-icon>
-              <div>海浪之歌酒吧</div>
+              <img class="song-entry-logo" src="@/assets/song-of-waves.svg" alt="" />
+              <div>海浪之歌</div>
             </el-menu-item>
           </router-link>
           <a href="http://gitea.islander.top" target="_blank">
@@ -193,8 +193,8 @@
       </router-link>
       <router-link to="/bar" @click="mobileDrawerStatus = false">
         <el-menu-item index="bar" style="color: var(--theme-secondary)">
-          <el-icon><coffee-cup /></el-icon>
-          <div>海浪之歌酒吧</div>
+          <img class="song-entry-logo" src="@/assets/song-of-waves.svg" alt="" />
+          <div>海浪之歌</div>
         </el-menu-item>
       </router-link>
       <a href="http://gitea.islander.top" target="_blank">
@@ -363,6 +363,7 @@ export default {
 </script>
 
 <style>
+.song-entry-logo { box-sizing: border-box; width: 26px; height: 26px; padding: 4px; margin-right: 7px; border-radius: 50%; background: #054749; }
 html,
 #app {
   width: 100%;

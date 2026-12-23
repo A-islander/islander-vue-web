@@ -19,6 +19,8 @@ const props = defineProps<{
 }>()
 
 const canvas = ref<HTMLCanvasElement | null>(null)
+const songLogo = new Image()
+songLogo.src = require('@/assets/song-of-waves.svg')
 let context: CanvasRenderingContext2D | null = null
 let frame = 0
 let startedAt = performance.now()
@@ -648,7 +650,8 @@ function drawAmbient(t: number) {
   drawPendantLighting()
   rect(4, 164, 5, 5, P.coral)
   rect(11, 165, 1, 3, P.lamp)
-  pixelText('海浪之歌酒吧', 124, 163, P.brass1)
+  if (songLogo.naturalWidth) context?.drawImage(songLogo, 131, 162, 16, 9)
+  pixelText('海浪之歌', 151, 163, P.brass1)
 }
 
 function render(t: number) {
