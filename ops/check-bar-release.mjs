@@ -3,7 +3,16 @@ import {chromium} from '../../islander-bar-three/node_modules/playwright-core/in
 import assert from 'node:assert/strict'
 const browser=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--enable-unsafe-swiftshader']})
 try {
- const page=await browser.newPage({viewport:{width:1366,height:900}})
+ const closed=process.argv.includes('--closed')
+ const page=await browser.newPage({timezoneId:'Asia/Hong_Kong',viewport:{width:1366,height:900}})
+ let orders=0
+ if(closed){
+  await page.routeWebSocket('**/ws/bar/order*',()=>{orders++})
+  await page.route('**/api/island/environment',r=>r.fulfill({json:{code:200,data:{
+   time:{server_time:Date.parse('2026-12-23T11:00:00+08:00')/1000},
+   bar_business_hours:{open_time:'18:30',close_time:'02:00'}
+  }}}))
+ }
  page.on('pageerror',e=>console.error(e.message.slice(0,130)))
  await page.addInitScript(()=>{
   const gl=WebGL2RenderingContext.prototype
@@ -24,4 +33,14 @@ try {
  await page.locator('.mobile-menu-trigger').click()
  await page.locator('.menu-panel.mobile-open .primary-action').waitFor({state:'visible'})
  console.log('Mobile menu passed')
+ if(closed){
+  await page.waitForSelector('.song-stage.closed')
+  await frame.waitForSelector('canvas[data-cast="Islander"]')
+  await button.click()
+  await page.waitForSelector('.speech')
+  assert.match(await page.locator('.speech').innerText(),/这么早就来喝酒呀？18:30/)
+  assert.equal(orders,0)
+  assert.equal(await frame.locator('canvas[data-performance]').count(),0)
+  console.log('Closed: bartender only, opening time in bubble, no order')
+ }
 }finally{await browser.close()}

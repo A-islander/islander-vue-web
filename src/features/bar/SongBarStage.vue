@@ -78,7 +78,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="song-stage" :class="props.barMode">
     <PixelBarStage v-if="fallback" v-bind="props" />
-    <iframe v-else ref="frame" title="海浪之歌 · 三维酒吧" src="./song-bar.html?stage=bar&amp;v=25#bar" allowfullscreen @error="fallback = true"></iframe>
+    <iframe v-else ref="frame" title="海浪之歌 · 三维酒吧" src="./song-bar.html?stage=bar&amp;v=26#bar" allowfullscreen @error="fallback = true"></iframe>
     <div v-if="!ready && !fallback" class="loading" role="status">正在载入海浪之歌…</div>
     <DialogueBubble v-if="speech" :speaker="speech.speaker" :text="speech.text" :anchor="anchor" />
   </div>

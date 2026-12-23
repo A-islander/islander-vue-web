@@ -103,21 +103,19 @@ const barMode = computed<'open' | 'stocking' | 'closed'>(() => {
     : now >= stockingStarts || now < open
   return isStocking ? 'stocking' : 'closed'
 })
-const bartenderPresent = computed(() => stage.value === 'performing' || stage.value === 'result' || barMode.value !== 'closed')
+const openingTime = computed(() => environment.value?.bar_business_hours?.open_time || '18:00')
 const localHour = computed(() => viewerNow.value.getHours() + viewerNow.value.getMinutes() / 60 + viewerNow.value.getSeconds() / 3600)
 const currentWeather = computed(() => environment.value?.weather?.current || null)
-const speakerName = computed(() => bartenderPresent.value ? '岛民娘' : '门边的木牌')
 const venueStateLabel = computed(() => barMode.value === 'open' ? '营业中' : barMode.value === 'stocking' ? '备货中' : '休息中')
 const orderActionLabel = computed(() => {
   if (busy.value) return '正在制作中 · 问问进度'
   if (preview) return '制作一杯'
-  if (barMode.value === 'stocking') return `备货中，${environment.value?.bar_business_hours?.open_time || '18:00'} 营业`
-  if (barMode.value === 'closed') return `休息中，${environment.value?.bar_business_hours?.open_time || '18:00'} 再来`
+  if (barMode.value !== 'open') return '请岛民娘调一杯'
   return token.value ? '请岛民娘调一杯' : '登录后点一杯'
 })
 
 function showDialogue(text: unknown) {
-  if (text) say(String(text), speakerName.value, 6000)
+  if (text) say(String(text), '岛民娘', 6000)
 }
 
 const selected = computed(() => recipes.value.find(item => item.id === selectedId.value) || null)
@@ -174,7 +172,7 @@ function sceneGreeting(mode = barMode.value) {
     return weather ? `今晚是${weather}。既然推门进来了，就坐下选一杯吧。` : '灯已经亮了。既然推门进来了，就坐下选一杯吧。'
   }
   if (mode === 'stocking') return '还没到营业时间。我在整理今晚的物料，你可以把行囊里的东西拿来看看。'
-  return `海浪之歌将在 ${environment.value?.bar_business_hours?.open_time || '18:00'} 亮灯。门锁着，岛民娘现在不在店里。`
+  return `来啦？我在看海呢。今晚 ${openingTime.value} 开门。`
 }
 
 async function loadSupplies() {
@@ -426,6 +424,11 @@ function startLiveOrder() {
     say('正在制作中，稍等一下哦～', '岛民娘', 2700)
     return
   }
+  if (barMode.value !== 'open') {
+    mobileMenuOpen.value = false
+    say(`这么早就来喝酒呀？${openingTime.value} 开门，再来找我吧～`, '岛民娘', 5600)
+    return
+  }
   if (!selected.value || (!preview && !token.value.trim()) || !canOrder.value) return
   clearPerformance()
   drinkDetail.value = null
@@ -599,7 +602,7 @@ onBeforeUnmount(() => {
           :close-minute="closeMinutes"
           :weather="currentWeather"
           :bar-mode="barMode"
-          :bartender-present="bartenderPresent"
+          :bartender-present="true"
         />
         <button v-if="stage === 'result' || stage === 'failed'" class="text-button" @click="backToMenu">回到酒单 ↗</button>
         <nav v-if="!preview" class="mobile-player-actions" aria-label="玩家操作">
@@ -758,7 +761,7 @@ onBeforeUnmount(() => {
         </section>
 
         <div class="action-area">
-          <button class="primary-action" :class="{ busy }" :disabled="!busy && (!canOrder || (!preview && !token.trim()))" @click="startLiveOrder">
+          <button class="primary-action" :class="{ busy }" :disabled="!busy && barMode === 'open' && (!canOrder || (!preview && !token.trim()))" @click="startLiveOrder">
             <span>{{ orderActionLabel }}</span>
           </button>
         </div>
