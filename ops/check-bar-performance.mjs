@@ -11,7 +11,12 @@ try {
  await p.addInitScript(()=>{
   if(window===parent){
    window.phases=[]
-   addEventListener('message',({data})=>{if(data?.type==='song:performance')window.phases.push(data)})
+   addEventListener('message',({data})=>{
+    if(data?.type!=='song:performance')return
+    window.phases.push(data)
+    // Keep the cleanup window open for the four Playwright clicks under CPU load.
+    if(data.job===7&&data.status==='served')document.querySelector('.preview-tools button').click()
+   })
    return
   }
   const gl=WebGL2RenderingContext.prototype
@@ -19,12 +24,13 @@ try {
   let now=0
   window.requestAnimationFrame=cb=>setTimeout(()=>cb(now+=125),12)
  })
- await p.goto('http://127.0.0.1:'+(process.env.PORT||8137)+'/?preview=1#/bar',{waitUntil:'domcontentloaded'})
+ await p.goto('http://127.0.0.1:'+(process.env.PORT||8137)+'/?preview=1&runtime=1#/bar',{waitUntil:'domcontentloaded'})
  await p.waitForSelector('.recipe-card')
  await p.waitForSelector('.song-stage .loading',{state:'detached',timeout:90000})
  await p.locator('.preview-tools button').last().click()
  const frame=p.frames().find(f=>f.url().includes('song-bar.html'))
  const names=['Cape','Wave','Breeze','Dawn','Beacon']
+ const instances=new Set()
  let job=0
  for(const i of [1,2,3,4,0,1]){
   job++
@@ -48,6 +54,18 @@ try {
   assert(events.some(e=>e.phase.includes('取自')))
   assert(events.some(e=>e.phase.includes('冲洗')))
   await p.waitForSelector('.primary-action:not(.busy)')
+  const {stats,entities,issues}=await frame.evaluate(()=>window.inspectIsland())
+  assert.deepEqual(issues,[])
+  assert.equal(Object.values(entities).filter(x=>x.kind==='seat').length,9)
+  const instance=entities['seat:B3'].product
+  assert(instance.startsWith('serving:preview-'))
+  assert(!instances.has(instance))
+  instances.add(instance)
+  assert.equal(stats.loops,1)
+  assert.equal(entities[instance].recipe,names[i])
+  assert.equal(entities[instance].state,'已送达')
+  assert.equal(entities['npc:islander'].task,null)
+  assert.equal(Object.keys(entities).filter(k=>k.startsWith('serving:')).length,1)
   console.log(job,names[i],events.at(-1).phase)
  }
  const action=p.locator('.primary-action')
@@ -57,7 +75,9 @@ try {
  await action.click()
  await p.locator('.recipe-card').nth(3).click()
  await action.click()
+ assert(!await p.evaluate(()=>phases.some(x=>x.job===7&&x.status==='done')),'预约操作必须发生在收台结束前')
  assert.match(await action.innerText(),/已排下一杯.*海角黄昏/)
+ await p.locator('.preview-tools button').last().click()
  await p.waitForFunction(()=>phases.some(x=>x.job===8&&x.status==='done'),null,{timeout:90000})
  const trace=await p.evaluate(()=>phases.filter(x=>x.job>=7))
  assert(trace.findIndex(x=>x.job===7&&x.status==='done')<trace.findIndex(x=>x.job===8))

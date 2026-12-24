@@ -23,6 +23,17 @@ const previewMenu: Recipe[] = [
 ].map(([name, technique, story], i) => ({ id: i+1, name, technique, story, status: 'available', missing: [], order_count: 0 }))
 const speed = ref(1)
 const job = ref(0)
+// The visual instance survives iframe recreation. Order and product IDs can arrive separately.
+const binding = ref<{instance: string; orderId?: string; drinkId?: string} | null>(null)
+function attachResult(event: BarEvent) {
+  const current = binding.value
+  if (!current) return
+  const order = event.payload.order_id
+  const drink = event.payload.drink?.id
+  if (order != null && current.orderId && String(order) !== current.orderId) return
+  if (order != null) current.orderId = String(order)
+  if (drink != null && !current.drinkId) current.drinkId = String(drink)
+}
 const cancel = ref(0)
 let busyUntil = 0
 const served = ref(false)
@@ -357,6 +368,7 @@ function beginAnimation() {
   if (job.value || fallback || !currentDrink.value || !previewMenu.some(item => item.id === currentDrink.value?.id)) return
   animating = true
   job.value = ++sequence
+  binding.value = {instance: (preview ? 'preview-' : 'live-') + Date.now() + '-' + sequence}
   dismissSpeech()
 }
 
@@ -412,6 +424,7 @@ function receive(event: BarEvent) {
 
   if (event.type === 'order.accepted') {
     beginAnimation()
+    attachResult(event)
     stage.value = 'performing'
     if (!animating) showDialogue(`「${currentDrink.value?.name}」？算你会挑。等着，别催。`)
   } else if (event.type === 'bartender.say') {
@@ -420,12 +433,14 @@ function receive(event: BarEvent) {
     if (!animating && !served.value) showDialogue(event.payload.text)
   } else if (event.type === 'order.completed') {
     beginAnimation()
+    attachResult(event)
     if (animating) completed = event
     else finishOrder(event)
   } else if (event.type === 'order.failed') {
     pending.value = null
     cancel.value = job.value
     job.value = 0
+    binding.value = null
     animating = false
     dismissSpeech()
     currentDrink.value = null
@@ -511,6 +526,7 @@ function clearPerformance() {
   pending.value = null
   completed = null
   job.value = 0
+  binding.value = null
   busyUntil = 0
   served.value = false
   animating = false
@@ -623,7 +639,7 @@ onBeforeUnmount(() => {
     <section class="prototype-grid">
       <div class="stage-column">
         <SongBarStage
-          :job="job" :cancel="cancel" :speed="speed"
+          :job="job" :pending="pending?.recipe.id" :binding="binding" :cancel="cancel" :speed="speed"
           @performance="onPerformance" @fallback="onFallback"
           :cue="cue"
           :speech="speech"
