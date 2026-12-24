@@ -25,7 +25,9 @@ const speed = ref(1)
 const job = ref(0)
 const cancel = ref(0)
 let busyUntil = 0
-let served = false
+const served = ref(false)
+type NextOrder = { recipe: Recipe; extras: ExtraIngredient[]; message: string; owner: string }
+const pending = ref<NextOrder | null>(null)
 let sequence = 0
 let fallback = false
 let animating = false
@@ -108,6 +110,8 @@ const localHour = computed(() => viewerNow.value.getHours() + viewerNow.value.ge
 const currentWeather = computed(() => environment.value?.weather?.current || null)
 const venueStateLabel = computed(() => barMode.value === 'open' ? '营业中' : barMode.value === 'stocking' ? '备货中' : '休息中')
 const orderActionLabel = computed(() => {
+  if (busy.value && pending.value) return '已排下一杯 · ' + pending.value.recipe.name
+  if (busy.value && served.value) return '清洗中 · 预约下一杯'
   if (busy.value) return '正在制作中 · 问问进度'
   if (preview) return '制作一杯'
   if (barMode.value !== 'open') return '请岛民娘调一杯'
@@ -127,7 +131,7 @@ const extrasValid = computed(() => selectedExtras.value.length <= maxExtras.valu
   const available = extra.source === 'backpack' ? backpackByType.value.get(extra.type_id)?.quantity || 0 : catalog?.available_qty || 0
   return Boolean(catalog?.extra_enabled && extra.quantity > 0 && extra.quantity <= catalog.max_qty_per_drink && extra.quantity <= available)
 }))
-const canOrder = computed(() => barMode.value === 'open' && selected.value?.status === 'available' && stage.value !== 'performing' && extrasValid.value)
+const canOrder = computed(() => barMode.value === 'open' && selected.value?.status === 'available' && (!busy.value || (served.value && !pending.value)) && extrasValid.value)
 const colorByRecipe: Record<number, string> = {
   1: '#e68a4d', 2: '#0a9ed0', 3: '#57a66a', 4: '#e3a234', 5: '#a85c32',
 }
@@ -360,11 +364,12 @@ function onPerformance(data: { job: number; status: string; phase: string; line?
   if (!animating || data.job !== job.value || !busy.value) return
   if (data.status === 'playing' && data.line && performance.now() >= busyUntil) say(data.line, '岛民娘', 3900)
   if (data.status === 'served') {
-    served = true
+    served.value = true
     say(data.line || '调好了，请慢用～', '岛民娘', 6800)
   }
   if (['done', 'error', 'unsupported'].includes(data.status)) {
     animating = false
+    if (data.status !== 'done') pending.value = null
     if (data.status !== 'done' && preview) {
       completed = null
       receive({type:'order.failed', payload:{reason:'三维动画没有加载完成，请刷新后重试。'}})
@@ -382,10 +387,23 @@ function finishOrder(event: BarEvent) {
   completed = null
   stage.value = 'result'
   appearance.value = event.payload.drink?.appearance_snapshot || event.payload.appearance_snapshot || appearance.value
-  if (!served) showDialogue(event.payload.drink?.description || event.payload.description || '好了，你的' + currentDrink.value?.name + '。别洒了。')
+  if (!served.value) showDialogue(event.payload.drink?.description || event.payload.description || '好了，你的' + currentDrink.value?.name + '。别洒了。')
   const drinkId = Number(event.payload.drink?.id || 0)
   if (drinkId && !preview) void loadDrinkArchive(drinkId)
   if (!preview) void loadSupplies()
+  const next = pending.value
+  pending.value = null
+  if (next) {
+    // Submit only after both the server and the actor have finished the prior order.
+    queueMicrotask(() => {
+      if (stage.value !== 'result' || !served.value) return
+      if (barMode.value !== 'open' || next.owner !== token.value || !recipes.value.some(r => r.id === next.recipe.id && r.status === 'available')) {
+        say('下一杯没有提交，请重新点单。')
+        return
+      }
+      submitOrder(next)
+    })
+  }
 }
 
 function receive(event: BarEvent) {
@@ -397,14 +415,15 @@ function receive(event: BarEvent) {
     stage.value = 'performing'
     if (!animating) showDialogue(`「${currentDrink.value?.name}」？算你会挑。等着，别催。`)
   } else if (event.type === 'bartender.say') {
-    if (!animating && !served) showDialogue(event.payload.text)
+    if (!animating && !served.value) showDialogue(event.payload.text)
   } else if (event.type === 'action.start' || event.type === 'action.technique') {
-    if (!animating && !served) showDialogue(event.payload.text)
+    if (!animating && !served.value) showDialogue(event.payload.text)
   } else if (event.type === 'order.completed') {
     beginAnimation()
     if (animating) completed = event
     else finishOrder(event)
   } else if (event.type === 'order.failed') {
+    pending.value = null
     cancel.value = job.value
     job.value = 0
     animating = false
@@ -418,6 +437,12 @@ function receive(event: BarEvent) {
 }
 
 function startLiveOrder() {
+  if (busy.value && served.value) {
+    mobileMenuOpen.value = false
+    if (!pending.value && canOrder.value && selected.value && (preview || token.value)) pending.value = snapshot(selected.value)
+    say(pending.value ? '洗好器具就做' + pending.value.recipe.name + '～' : '这杯暂时不能预约，请检查营业时间和配料。')
+    return
+  }
   if (busy.value) {
     mobileMenuOpen.value = false
     busyUntil = performance.now() + 2700
@@ -430,11 +455,19 @@ function startLiveOrder() {
     return
   }
   if (!selected.value || (!preview && !token.value.trim()) || !canOrder.value) return
+  submitOrder(snapshot(selected.value))
+}
+
+function snapshot(recipe: Recipe): NextOrder {
+  return { recipe, extras: selectedExtras.value.map(extra => ({ ...extra })), message: orderMessage.value.trim(), owner: token.value }
+}
+
+function submitOrder(order: NextOrder) {
   clearPerformance()
   drinkDetail.value = null
   drinkTrace.value = null
   appearance.value = null
-  currentDrink.value = selected.value
+  currentDrink.value = order.recipe
   stage.value = 'performing'
   showDialogue('正在把点单递给岛民娘……')
   mobileMenuOpen.value = false
@@ -449,7 +482,7 @@ function startLiveOrder() {
   }
   try {
     const active = createOrderSocket(
-      token.value.trim(), currentDrink.value.id, selectedExtras.value.map(extra => ({ ...extra })), orderMessage.value.trim(),
+      order.owner, order.recipe.id, order.extras, order.message,
       event => {
         if (socket !== active || !busy.value) return
         receive(event)
@@ -475,10 +508,11 @@ function disconnected() {
 }
 
 function clearPerformance() {
+  pending.value = null
   completed = null
   job.value = 0
   busyUntil = 0
-  served = false
+  served.value = false
   animating = false
   dismissSpeech()
   archiveRevision++
