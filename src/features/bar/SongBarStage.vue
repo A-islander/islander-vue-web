@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import DialogueBubble from './DialogueBubble.vue'
 import type { Appearance, BarEvent, IslandWeather, Recipe } from './types'
 
@@ -33,10 +33,10 @@ let finishedJob = 0
 let timer = 0
 let serial = 0
 const diagnostics = process.env.NODE_ENV === 'development' && new URLSearchParams(location.search).get('runtime') === '1'
-const stageUrl = './song-bar.html?stage=bar&v=34' + (diagnostics ? '&runtime=1' : '') + '#bar'
+const stageUrl = './song-bar.html?stage=bar&v=34.1' + (diagnostics ? '&runtime=1' : '') + '#bar'
 const generation = ref(0)
-type Checkpoint = {job: number; elapsed: number; phase: string; landed: boolean; done: boolean}
-const resume = ref<Checkpoint | null>(null)
+type Checkpoint = {job: number; elapsed: number; phase: string; landed: boolean; done: boolean; residents?: Record<string,{time:number;entered:boolean}>}
+const resume = shallowRef<Checkpoint | null>(null)
 
 function armTimeout() {
   clearTimeout(timer)
@@ -107,9 +107,9 @@ function receive(event: MessageEvent) {
     if (Number.isFinite(x) && Number.isFinite(y)) anchor.value = { x, y }
   }
   if (event.data?.type === 'song:checkpoint' && event.data.job === props.job) {
-    const { job, elapsed, phase, landed, done } = event.data
+    const { job, elapsed, phase, landed, done, residents } = event.data
     if (Number.isFinite(elapsed) && (!resume.value || resume.value.job !== job || elapsed >= resume.value.elapsed)) {
-      resume.value = { job, elapsed, phase, landed, done }
+      resume.value = { job, elapsed, phase, landed, done, residents }
     }
     return
   }
@@ -160,7 +160,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .notice { position:absolute; top:12%; left:50%; transform:translateX(-50%); padding:10px 18px; border:1px solid #eab875; border-radius:12px; background:#183638ed; color:#fff1ce; width:max-content; max-width:85%; text-align:center; pointer-events:none; }
-.runtime-tools { position:absolute; top:5px; left:5px; z-index:4; color:#fff; background:#183638db; font-size:12px; padding:5px; border-radius:8px; }
+.runtime-tools { position:absolute; top:130px; left:10px; z-index:4; color:#fff; background:#183638db; font-size:12px; padding:5px; border-radius:8px; }
 .runtime-tools button { color:#24332d; background:#ffe3af; border:none; border-radius:5px; margin-right:6px; cursor:pointer; }
 .song-stage { position: relative; width: 100%; height:100%; background: #102831; box-shadow: 0 0 0 2px #76502e, 0 18px 60px #000b; }
 iframe, .loading { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
