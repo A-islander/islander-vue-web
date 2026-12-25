@@ -81,12 +81,15 @@ try{
  console.log('恢复中途进度，订单 741 与成品 928 关联',id)
  await p.waitForFunction(()=>trace.some(e=>e.done),null,{timeout:90000})
  const done=await inspect()
- assert.equal(done.entities['seat:B3'].product,id)
+ assert.equal(done.entities['seat:B3'].product,null)
+ assert.equal(done.entities['seat:B3'].occupant,null)
+ assert.equal(done.entities[id].state,'已归位')
+ assert.equal(done.entities[id].attachedTo,'station:glass:Wave')
  assert.equal(done.entities['npc:islander'].task,null)
  for(let i=0;i<2;i++){
   await rebuild.click()
   await ready()
-  await stage().waitForFunction(()=>window.inspectIsland().entities['seat:B3']?.product)
+  await stage().waitForFunction(()=>Object.values(window.inspectIsland().entities).some(e=>e.state==='已归位'&&e.kind==='serving'))
   const state=await inspect()
   assert.deepEqual(state,done)
  }

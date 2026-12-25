@@ -31,7 +31,7 @@ const fallback = ref(false)
 let timer = 0
 let serial = 0
 const diagnostics = process.env.NODE_ENV === 'development' && new URLSearchParams(location.search).get('runtime') === '1'
-const stageUrl = './song-bar.html?stage=bar&v=31' + (diagnostics ? '&runtime=1' : '') + '#bar'
+const stageUrl = './song-bar.html?stage=bar&v=32' + (diagnostics ? '&runtime=1' : '') + '#bar'
 const generation = ref(0)
 type Checkpoint = {job: number; elapsed: number; phase: string; landed: boolean; done: boolean}
 const resume = ref<Checkpoint | null>(null)
