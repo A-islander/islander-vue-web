@@ -33,7 +33,7 @@ let finishedJob = 0
 let timer = 0
 let serial = 0
 const diagnostics = process.env.NODE_ENV === 'development' && new URLSearchParams(location.search).get('runtime') === '1'
-const stageUrl = './song-bar.html?stage=bar&v=35' + (diagnostics ? '&runtime=1' : '') + '#bar'
+const stageUrl = './song-bar.html?stage=bar&v=36' + (diagnostics ? '&runtime=1' : '') + '#bar'
 const generation = ref(0)
 type Checkpoint = {job: number; elapsed: number; phase: string; landed: boolean; done: boolean; residents?: Record<string,{time:number;entered:boolean}>}
 const resume = shallowRef<Checkpoint | null>(null)
