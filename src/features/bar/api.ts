@@ -82,6 +82,8 @@ export function submitBackpackItem(token: string, typeId: number, quantity: numb
 
 export function createOrderSocket(
   token: string,
+  requestId: string,
+  recover: boolean,
   recipeId: number,
   extras: ExtraIngredient[],
   message: string,
@@ -90,12 +92,12 @@ export function createOrderSocket(
 ): WebSocket {
   const socket = new WebSocket(`${WS_ORIGIN}/ws/bar/order`)
   socket.onopen = () => socket.send(JSON.stringify({
-    type: 'order.create',
+    type: recover ? 'order.recover' : 'order.create',
     token,
-    payload: { recipe_id: recipeId, overrides: {}, extras, message },
+    payload: { request_id: requestId, recipe_id: recipeId, overrides: {}, extras, message },
   }))
   socket.onmessage = (message) => onEvent(JSON.parse(message.data))
-  socket.onerror = () => onEvent({ type: 'order.failed', payload: { reason: '海上的信号断了，请稍后再试' } })
+  // Transport failures also emit close. A committed order must be reconciled there.
   socket.onclose = onClosed
   return socket
 }

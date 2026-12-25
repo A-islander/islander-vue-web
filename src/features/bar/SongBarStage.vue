@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import type { Checkpoint } from './resume'
 import DialogueBubble from './DialogueBubble.vue'
 import type { Appearance, BarEvent, IslandWeather, Recipe } from './types'
 
-const emit = defineEmits(['performance', 'fallback', 'recovered', 'explore', 'menu'])
+const emit = defineEmits(['checkpoint', 'performance', 'fallback', 'recovered', 'explore', 'menu'])
 const props = defineProps<{
   binding: {instance: string; orderId?: string; drinkId?: string} | null
+  restored?: Checkpoint
   pending?: number
   job: number
   cancel: number
@@ -33,9 +35,8 @@ let finishedJob = 0
 let timer = 0
 let serial = 0
 const diagnostics = process.env.NODE_ENV === 'development' && new URLSearchParams(location.search).get('runtime') === '1'
-const stageUrl = './song-bar.html?stage=bar&v=36' + (diagnostics ? '&runtime=1' : '') + '#bar'
+const stageUrl = './song-bar.html?stage=bar&v=37' + (diagnostics ? '&runtime=1' : '') + '#bar'
 const generation = ref(0)
-type Checkpoint = {job: number; elapsed: number; phase: string; landed: boolean; done: boolean; residents?: Record<string,{time:number;entered:boolean}>}
 const resume = shallowRef<Checkpoint | null>(null)
 
 function armTimeout() {
@@ -107,9 +108,10 @@ function receive(event: MessageEvent) {
     if (Number.isFinite(x) && Number.isFinite(y)) anchor.value = { x, y }
   }
   if (event.data?.type === 'song:checkpoint' && event.data.job === props.job) {
-    const { job, elapsed, phase, landed, done, residents } = event.data
+    const { job, elapsed, phase, landed, done, residents, player } = event.data
     if (Number.isFinite(elapsed) && (!resume.value || resume.value.job !== job || elapsed >= resume.value.elapsed)) {
-      resume.value = { job, elapsed, phase, landed, done, residents }
+      resume.value = { job, elapsed, phase, landed, done, residents, player }
+      emit('checkpoint',resume.value)
     }
     return
   }
@@ -126,7 +128,7 @@ function receive(event: MessageEvent) {
   }
 }
 
-watch(() => props.job, () => { resume.value = null })
+watch(() => props.job, job => { resume.value = props.restored?.job === job ? props.restored : null }, { immediate: true })
 watch(() => [props.binding?.orderId, props.binding?.drinkId], sync)
 watch(() => props.cue, () => { serial++; sync() })
 watch(() => [props.job, props.pending, props.cancel, props.speed, props.recipe?.id, props.bartenderPresent, props.serverClockOffset, props.minute, props.openMinute, props.closeMinute, props.barMode], sync)

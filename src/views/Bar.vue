@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { drinkId, readTicket, storeTicket } from '../features/bar/resume'
+import type { Checkpoint, Ticket } from '../features/bar/resume'
 import SongBarStage from '../features/bar/SongBarStage.vue'
 import BarSuppliesDrawer from '../features/bar/BarSuppliesDrawer.vue'
 import {
@@ -105,6 +107,83 @@ const submittingType = ref(0)
 const environment = ref<IslandEnvironment | null>(null)
 const viewerNow = ref(new Date())
 let socket: WebSocket | null = null
+let ticket: Ticket | undefined
+let checking = false
+const initializing = ref(true)
+let disposed = false
+const restored = shallowRef<Checkpoint>()
+const ownerId = () => token.value && !preview ? Number(localStorage.getItem('userId')) : 0
+
+function remember(cursor?: Checkpoint) {
+  const b = binding.value
+  if (!b?.orderId || !drinkId(b.orderId) || !currentDrink.value || !ownerId() || !busy.value) return
+  if (!ticket) ticket = {instance:b.instance, orderId:b.orderId, recipe:currentDrink.value.id, user:ownerId(), created:Date.now()}
+  if (ticket.user !== ownerId() || ticket.instance !== b.instance) return
+  ticket.orderId = b.orderId
+  if (cursor?.job === job.value) ticket.cursor = cursor
+  storeTicket(ticket)
+}
+function forget() {
+  if (ticket) storeTicket(ticket, true)
+  ticket = undefined
+  restored.value = undefined
+}
+async function reconcile(t:Ticket) {
+  if (checking || disposed || ticket !== t || t.user !== ownerId()) return
+  checking = true
+  try {
+    const id = drinkId(t.orderId)
+    const { drink } = await fetchDrink(id)
+    if (disposed || ticket !== t || t.user !== ownerId()) return
+    if (!drink || drink.id !== id || drink.ordered_by !== t.user || drink.recipe_id !== t.recipe) {
+      forget()
+      receive({type:'order.failed',payload:{reason:'订单信息不匹配，已停止恢复。'}})
+      return
+    }
+    if (t.cursor?.done || !currentDrink.value || fallback) animating = false
+    else if (!job.value) {
+      beginAnimation()
+      if (binding.value) binding.value.instance = t.instance
+      if (t.cursor) {
+        restored.value = {...t.cursor,job:job.value}
+        served.value = t.cursor.landed
+      }
+    }
+    const result = {type:'order.completed',payload:{order_id:t.orderId, drink}}
+    if (animating) receive(result)
+    else finishOrder(result)
+  } catch (error) {
+    if (disposed || ticket !== t) return
+    if (error instanceof BarApiError && [401,403,404].includes(error.code)) {
+      receive({type:'order.failed',payload:{reason:'无法核对原订单，请查看成品记录。'}})
+      return
+    }
+    showDialogue('已接单，正在核对原杯。网络恢复后会继续，无需重新点单。')
+  } finally { checking = false }
+}
+function retryTicket() {
+  if (!ticket || socket || completed || !busy.value) return
+  if (Date.now() - ticket.created >= 86400000) {
+    receive({type:'order.failed',payload:{reason:'恢复已超时，请查看成品记录。'}})
+    return
+  }
+  if (ticket.orderId) void reconcile(ticket)
+  else if (ticket.requestId && ticket.user === ownerId()) {
+    showDialogue('我来核对一下，先不用重新点单。')
+    connectOrder(ticket.requestId, ticket.recipe)
+  }
+}
+function recoverOrder() {
+  const saved = readTicket(ownerId())
+  if (!saved || busy.value) return false
+  ticket = saved
+  currentDrink.value = recipes.value.find(r => r.id === saved.recipe) || previewMenu.find(r => r.id === saved.recipe) || null
+  selectedId.value = saved.recipe
+  stage.value = 'performing'
+  showDialogue('我来看看上次那杯。')
+  retryTicket()
+  return true
+}
 const serverClockOffset = ref(0)
 let clockTimer: ReturnType<typeof setInterval> | null = null
 let environmentTimer: ReturnType<typeof setInterval> | null = null
@@ -161,7 +240,7 @@ const extrasValid = computed(() => selectedExtras.value.length <= maxExtras.valu
   const available = extra.source === 'backpack' ? backpackByType.value.get(extra.type_id)?.quantity || 0 : catalog?.available_qty || 0
   return Boolean(catalog?.extra_enabled && extra.quantity > 0 && extra.quantity <= catalog.max_qty_per_drink && extra.quantity <= available)
 }))
-const canOrder = computed(() => barMode.value === 'open' && selected.value?.status === 'available' && (!busy.value || (served.value && !pending.value)) && extrasValid.value)
+const canOrder = computed(() => !initializing.value && barMode.value === 'open' && selected.value?.status === 'available' && (!busy.value || (served.value && !pending.value)) && extrasValid.value)
 const colorByRecipe: Record<number, string> = {
   1: '#e68a4d', 2: '#0a9ed0', 3: '#57a66a', 4: '#e3a234', 5: '#a85c32', 6: '#ffdf8e',
 }
@@ -387,7 +466,7 @@ function beginAnimation() {
   if (job.value || fallback || !currentDrink.value || !previewMenu.some(item => item.id === currentDrink.value?.id)) return
   animating = true
   job.value = ++sequence
-  binding.value = {instance: (preview ? 'preview-' : 'live-') + Date.now() + '-' + sequence}
+  binding.value = {instance: ticket?.instance || (preview ? 'preview-' : 'live-') + Date.now() + '-' + sequence}
   dismissSpeech()
 }
 
@@ -416,6 +495,7 @@ function onFallback() {
   if (animating) onPerformance({job: job.value, status: 'error', phase: ''})
 }
 function finishOrder(event: BarEvent) {
+  forget()
   completed = null
   stage.value = 'result'
   appearance.value = event.payload.drink?.appearance_snapshot || event.payload.appearance_snapshot || appearance.value
@@ -445,6 +525,7 @@ function receive(event: BarEvent) {
   if (event.type === 'order.accepted') {
     beginAnimation()
     attachResult(event)
+    remember()
     stage.value = 'performing'
     if (!animating) showDialogue(`「${currentDrink.value?.name}」？算你会挑。等着，别催。`)
   } else if (event.type === 'bartender.say') {
@@ -454,9 +535,11 @@ function receive(event: BarEvent) {
   } else if (event.type === 'order.completed') {
     beginAnimation()
     attachResult(event)
+    remember()
     if (animating) completed = event
     else finishOrder(event)
   } else if (event.type === 'order.failed') {
+    forget()
     pending.value = null
     cancel.value = job.value
     job.value = 0
@@ -517,34 +600,62 @@ function submitOrder(order: NextOrder) {
     receive({ type: 'order.completed', payload: {} })
     return
   }
+  const requestId = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,'0')).join('')
+  ticket = {user:ownerId(), requestId, instance:'live-'+requestId, recipe:order.recipe.id, orderId:'', created:Date.now()}
+  if (ticket.user) storeTicket(ticket)
+  connectOrder(requestId, order.recipe.id, order)
+}
+
+// A timeout or reload can only ask about this key. Never resubmit ingredients.
+let receiptTimer = 0
+function connectOrder(requestId:string, recipe:number, order?:NextOrder) {
   try {
     const active = createOrderSocket(
-      order.owner, order.recipe.id, order.extras, order.message,
+      order?.owner || token.value, requestId, !order, recipe, order?.extras || [], order?.message || '',
       event => {
         if (socket !== active || !busy.value) return
+        if (event.type === 'order.accepted') {
+          if (event.payload.request_id && event.payload.request_id !== requestId) return
+          clearTimeout(receiptTimer)
+          if (!drinkId(event.payload.order_id)) forget()
+        }
+        if (event.type === 'order.failed' && event.payload.retryable) {
+          active.close()
+          return
+        }
         receive(event)
         if (event.type === 'order.completed' || event.type === 'order.failed') {
+          clearTimeout(receiptTimer)
           socket = null
           active.close()
         }
       },
       () => {
         if (socket !== active) return
+        clearTimeout(receiptTimer)
         socket = null
-        if (busy.value) disconnected()
+        if (busy.value && (order || ticket?.orderId)) disconnected()
       },
     )
     socket = active
+    receiptTimer = window.setTimeout(() => {
+      if (socket !== active) return
+      socket = null
+      active.close()
+      if (order) disconnected()
+    }, 20000)
   } catch {
-    disconnected()
+    if (order) disconnected()
   }
 }
 
 function disconnected() {
+  if (ticket) { retryTicket(); return }
   receive({ type: 'order.failed', payload: { reason: '点单连接断开了，请先确认这杯是否已做好。' } })
 }
 
 function clearPerformance() {
+  clearTimeout(receiptTimer)
   pending.value = null
   completed = null
   job.value = 0
@@ -573,13 +684,20 @@ function backToMenu() {
   say(barMode.value === 'closed' ? sceneGreeting() : '还想试试哪一杯？')
 }
 
+let retryTimer = 0
 onMounted(async () => {
   document.documentElement.classList.add('bar-route-active')
   if (preview) await loadMenu()
   else await Promise.all([loadMenu(), loadCollectStatus(), loadSupplies(), loadEnvironment()])
+  if (disposed) return
+  initializing.value = false
   const archivedId = Number(new URLSearchParams(location.search).get('drink') || 0)
-  if (!preview && archivedId > 0) void loadDrinkArchive(archivedId, true)
-  else showDialogue(sceneGreeting())
+  if (!recoverOrder()) {
+    if (!preview && archivedId > 0) void loadDrinkArchive(archivedId, true)
+    else showDialogue(sceneGreeting())
+  }
+  window.addEventListener('online', retryTicket)
+  retryTimer = window.setInterval(retryTicket, 12000)
   clockTimer = setInterval(() => { viewerNow.value = new Date(Date.now() + serverClockOffset.value) }, 30000)
   if (!preview) environmentTimer = setInterval(loadEnvironment, 5 * 60 * 1000)
   document.addEventListener('visibilitychange', refreshViewerClock)
@@ -594,6 +712,9 @@ watch(barMode, (mode, previous) => {
   if (mode !== previous && stage.value === 'menu') showDialogue(sceneGreeting(mode))
 })
 onBeforeUnmount(() => {
+  disposed = true
+  window.removeEventListener('online', retryTicket)
+  clearInterval(retryTimer)
   clearPerformance()
   if (clockTimer) clearInterval(clockTimer)
   if (environmentTimer) clearInterval(environmentTimer)
@@ -664,6 +785,7 @@ onBeforeUnmount(() => {
     <section class="prototype-grid">
       <div class="stage-column">
         <SongBarStage
+          :restored="restored" @checkpoint="remember"
           :job="job" :pending="pending?.recipe.id" :binding="binding" :cancel="cancel" :speed="speed"
           @menu="showMenu" @explore="exploreChanged"
           @performance="onPerformance" @fallback="onFallback" @recovered="onRecovered"

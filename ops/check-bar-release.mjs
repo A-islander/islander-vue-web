@@ -26,7 +26,7 @@ try {
  await page.locator('.song-stage .loading').waitFor({state:'detached',timeout:90000})
  const frame=page.frames().find(f=>f.url().includes('song-bar.html?stage=bar'))
  assert(frame)
- assert.equal(new URL(frame.url()).searchParams.get('v'),'36')
+ assert.equal(new URL(frame.url()).searchParams.get('v'),process.env.BAR_VERSION||'37')
  const viewport=async()=>assert.deepEqual(await page.locator('.song-stage iframe').boundingBox(),{x:0,y:0,...page.viewportSize()})
  await viewport()
  await frame.waitForSelector('.enter')
