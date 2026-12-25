@@ -29,10 +29,10 @@ try {
  await p.waitForSelector('.song-stage .loading',{state:'detached',timeout:90000})
  await p.locator('.preview-tools button').last().click()
  const frame=p.frames().find(f=>f.url().includes('song-bar.html'))
- const names=['Cape','Wave','Breeze','Dawn','Beacon']
+ const names=['Cape','Wave','Breeze','Dawn','Beacon','Coconut']
  const instances=new Set()
  let job=0
- for(const i of [1,2,3,4,0,1]){
+ for(const i of [1,2,3,4,5,0]){
   job++
   await p.locator('.recipe-card').nth(i).click()
   await p.locator('.primary-action').click()
@@ -48,7 +48,7 @@ try {
   const events=await p.evaluate(j=>phases.filter(x=>x.job===j),job)
   assert.equal(events.at(-1).status,'done')
   assert(events.some(e=>e.phase.startsWith('取自')&&e.line?.includes('拿')))
-  assert(events.find(e=>e.status==='served').line.startsWith(['海角黄昏','海浪之歌','薄荷海风','日出贝壳','灯塔守望者'][i]))
+  assert(events.find(e=>e.status==='served').line.startsWith(['海角黄昏','海浪之歌','薄荷海风','日出贝壳','灯塔守望者','椰林飘香'][i]))
   assert.equal(events.filter(e=>e.status==='served'&&e.seat==='B3').length,1)
   assert.equal(await frame.locator('canvas').first().getAttribute('data-drink'),names[i])
   assert(events.some(e=>e.phase.includes('取自')))

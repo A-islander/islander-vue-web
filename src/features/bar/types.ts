@@ -129,7 +129,12 @@ export interface BarBusinessHours {
 export interface IslandEnvironment {
   time: { server_time: number; timezone: string; island_date: string }
   calendar: { season: { code: string; name: string }; events: Array<Record<string, any>> }
-  bar_business_hours: BarBusinessHours
+  bar_business_hours?: BarBusinessHours
+  bar_schedule?: {
+    current_phase: 'open' | 'stocking' | 'closed'
+    next_transition_at: number
+    phases: Array<{ code: 'open' | 'stocking' | 'closed'; start_time: string; end_time: string }>
+  }
   weather: {
     current: IslandWeather
     next: Partial<IslandWeather>
