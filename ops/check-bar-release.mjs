@@ -1,5 +1,7 @@
 // Read-only check against a production build. Never submit a real order.
 import {chromium} from '../../islander-bar-three/node_modules/playwright-core/index.mjs'
+import {readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 const browser=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox','--enable-unsafe-swiftshader']})
 try {
@@ -26,7 +28,16 @@ try {
  await page.locator('.song-stage .loading').waitFor({state:'detached',timeout:90000})
  const frame=page.frames().find(f=>f.url().includes('song-bar.html?stage=bar'))
  assert(frame)
- assert.equal(new URL(frame.url()).searchParams.get('v'),process.env.BAR_VERSION||'38')
+ assert.equal(new URL(frame.url()).searchParams.get('v'),process.env.BAR_VERSION||'39')
+ if(!process.env.BAR_VERSION){
+  const local=readFileSync(new URL('../public/song-bar.html',import.meta.url))
+  const revision=createHash('sha256').update(local).digest('hex').slice(0,16)
+  assert.equal(new URL(frame.url()).searchParams.get('rev'),revision)
+  const loaded=await frame.evaluate(()=>performance.getEntriesByType('resource').map(r=>new URL(r.name).pathname))
+  assert(loaded.some(path=>path.includes('/song-assets/index-')))
+  assert(loaded.some(path=>/song-assets\/[a-f0-9]{64}\.glb$/.test(path)))
+  assert(!loaded.some(path=>path.includes('/song-assets/rapier-')))
+ }
  const viewport=async()=>assert.deepEqual(await page.locator('.song-stage iframe').boundingBox(),{x:0,y:0,...page.viewportSize()})
  await viewport()
  await frame.waitForSelector('.enter')

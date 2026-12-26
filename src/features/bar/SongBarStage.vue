@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { barRevision } from './revision'
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import type { Checkpoint } from './resume'
 import DialogueBubble from './DialogueBubble.vue'
@@ -35,7 +36,7 @@ let finishedJob = 0
 let timer = 0
 let serial = 0
 const diagnostics = process.env.NODE_ENV === 'development' && new URLSearchParams(location.search).get('runtime') === '1'
-const stageUrl = './song-bar.html?stage=bar&v=38' + (diagnostics ? '&runtime=1' : '') + '#bar'
+const stageUrl = './song-bar.html?stage=bar&v=39&rev=' + barRevision + (diagnostics ? '&runtime=1' : '') + '#bar'
 const generation = ref(0)
 const resume = shallowRef<Checkpoint | null>(null)
 
