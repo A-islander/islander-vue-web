@@ -59,6 +59,7 @@ try{
  const keys=s=>Object.keys(s.entities).filter(x=>x.startsWith('serving:'))
  await ready()
  assert.equal((await inspect()).stats.loops,1)
+ await p.click('.mobile-menu-trigger');await p.click('.choose')
  await p.locator('.primary-action:enabled').click()
  await p.waitForFunction(()=>trace.some(e=>e.elapsed>3))
  const before=await inspect()

@@ -1,0 +1,43 @@
+/* Shared by the local counter, seated guest and Vue. Grid cells follow the atlas. */
+.tide-menu {
+ --ink:#075752; --accent:#fc784b; --cream:#fff6df;
+ --tile:clamp(68px,min(11vw,18dvh),148px);
+ box-sizing:border-box; position:fixed; z-index:55; top:50%;right:max(2vw,env(safe-area-inset-right));
+ transform:translateY(-50%); width:min(46vw,calc(var(--tile)*3 + 114px)); min-width:min(380px,95vw);
+ max-height:94dvh; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#a3daca transparent;
+ padding:clamp(14px,2.2vw,28px);color:var(--ink); font:700 16px/1.4 system-ui,sans-serif;
+ border:4px solid #a9e0cc;border-radius:clamp(28px,4vw,52px);
+ background:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 500 55'%3E%3Cpath fill='%239ddbc6' opacity='.52' d='M0 23Q14 5 37 18Q13 14 22 32Q26 39 34 27Q35 40 47 36Q69 22 88 47Q70 34 57 45Q38 58 0 54ZM500 23Q486 5 463 18Q487 14 478 32Q474 39 466 27Q465 40 453 36Q431 22 412 47Q430 34 443 45Q462 58 500 54Z'/%3E%3C/svg%3E") center bottom/100% auto no-repeat,
+  radial-gradient(ellipse at 50% 38%,#fffdf2,#fff3d8 89%);
+ box-shadow:0 0 0 2px #fff9eb,inset 0 0 0 2px white,0 6px 0 #65ac98,0 17px 40px #40230d40;
+}
+.tide-menu[hidden],.tide-menu [hidden]{display:none!important}
+.tide-menu button,.tide-open{border:0;cursor:pointer;font:inherit;color:inherit;background:none;box-sizing:border-box;touch-action:manipulation}
+.tide-menu .tide-title{display:flex;gap:9px;align-items:center;justify-content:center;font-size:clamp(19px,2.2vw,30px);letter-spacing:.07em;margin:0 0 12px;min-height:42px}
+.tide-title svg,.tide-open svg{width:1.65em;height:auto}
+.tide-title path:first-child{fill:#087a72}
+.tide-menu .tide-close,.tide-menu .tide-back{position:absolute;top:clamp(12px,2vw,25px);right:5%;width:40px;height:40px;border-radius:50%;background:var(--cream);box-shadow:0 3px 0 #83c7b0,0 1px 6px #78432342;font:800 26px/1 system-ui;padding:0}
+.tide-menu .tide-back{right:auto;left:5%}
+.tide-menu .tide-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(5px,1.25dvh,14px) 4px}
+.tide-menu .tide-card{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 0 9px;gap:4px;border-radius:22px;font-size:clamp(14px,1.38vw,20px);white-space:nowrap;background:none;color:var(--ink);font-weight:800;transition:background .16s}
+.tide-menu .tide-card[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--accent);background:#fffdf7}
+.tide-menu .tide-card:hover{background:#ffebc8}
+.tide-art{display:block;background-image:var(--drinks);background-size:300% 200%;background-position:var(--col) var(--row);background-repeat:no-repeat;width:var(--tile);max-width:100%;aspect-ratio:1;filter:drop-shadow(0 4px 2px #92593825)}
+.tide-menu .tide-card[aria-pressed=true] .tide-art{transform:translateY(-2px)}
+.tide-menu .tide-main,.tide-open{display:flex;align-items:center;justify-content:center;gap:9px;background:linear-gradient(#0c746e,#034d4a);color:#fff8df;border-radius:99px;box-shadow:0 3px 0 #003f3c,0 6px 10px #632f1129;padding:10px 20px;font-weight:800}
+.tide-menu .tide-main{margin:clamp(10px,2.5dvh,24px) auto 4px;width:74%;min-height:46px;font-size:clamp(16px,1.6vw,20px)}
+.tide-menu button:disabled{opacity:.54;cursor:default}
+.tide-menu button:focus-visible,.tide-open:focus-visible{outline:3px solid #ed6b40;outline-offset:2px}
+.tide-open{position:fixed;z-index:9;right:max(22px,env(safe-area-inset-right));bottom:max(82px,env(safe-area-inset-bottom));border:2px solid #fff4dc;font:750 16px system-ui}
+@media(orientation:portrait){
+ .tide-menu{top:auto;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(50%);right:50%;width:min(94vw,490px);min-width:0;max-height:92dvh;--tile:min(26vw,15dvh,131px)}
+ .tide-open{bottom:max(115px,env(safe-area-inset-bottom))}
+}
+@media(max-height:540px) and (orientation:landscape){
+ .tide-menu{padding:9px 14px;--tile:clamp(44px,calc(44dvh - 87px),115px);min-width:330px;width:min(47vw,440px)}
+ .tide-menu .tide-title{min-height:34px;margin-bottom:3px;font-size:19px}
+ .tide-menu .tide-close,.tide-menu .tide-back{top:7px;width:34px;height:34px}
+ .tide-menu .tide-card{padding:2px 0 4px;gap:0;font-size:13px;border-radius:15px}
+ .tide-menu .tide-main{margin:6px auto 3px;min-height:36px;padding:6px}
+}

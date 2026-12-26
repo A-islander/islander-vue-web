@@ -27,7 +27,7 @@ try {
  })
  await page.goto(origin+'/#/bar',{waitUntil:'domcontentloaded'})
  const button=page.locator('.primary-action')
- await button.waitFor()
+ await button.waitFor({state:'attached'})
  await page.waitForFunction(()=>window.stage?.minute===0 && localStorage.getItem("islander.environment") && document.querySelector(".speech"))
  for(const [minute,mode] of [[119,'open'],[120,'closed'],[719,'closed'],[720,'stocking'],[959,'stocking'],[1079,'stocking'],[1080,'open'],[1440,'open']]){
    await page.evaluate(ms=>{window.mockTime=ms;document.dispatchEvent(new Event('visibilitychange'))},midnight+minute*60000)
@@ -36,6 +36,7 @@ try {
    assert.equal(state.mode,mode)
    assert.equal(state.staff,mode!=='closed')
    if(mode!=='open'){
+     await page.click('.mobile-menu-trigger');await page.click('.choose')
      await button.click()
      await page.waitForFunction(sel=>document.querySelector(sel)?.textContent.includes('18:00'),mode==='closed'?'.notice':'.speech')
    }else assert.equal(await button.isEnabled(),true)

@@ -32,6 +32,7 @@ try{
  assert.equal(await page.locator('.pixel-stage').count(),0)
  await ready()
  assert.equal(frames,1)
+ await page.click('.mobile-menu-trigger');await page.click('.choose')
  await page.locator('.primary-action').click()
  await page.waitForFunction(()=>document.querySelector('.song-stage iframe').contentWindow.state?.job===1)
  await send('song:checkpoint',{job:1,elapsed:8,residents:{Captain:{time:19,entered:true}},phase:'备料',done:false,landed:false})

@@ -46,8 +46,8 @@ await p.routeWebSocket('**/ws/bar/order',ws=>{
  })
 })
 await p.goto(origin+'/#/bar',{waitUntil:'domcontentloaded'})
-const click=()=>p.locator('.primary-action').evaluate(b=>b.click())
-await p.waitForSelector('.primary-action:enabled',{timeout:80000})
+const click=async()=>{await p.click('.mobile-menu-trigger');await p.click('.choose');await p.click('.primary-action')}
+await p.waitForSelector('.primary-action:enabled',{state:'attached',timeout:80000})
 await p.waitForSelector('.song-stage .loading',{state:'detached',timeout:100000})
 console.log('ready',p.url(),await p.locator('iframe').count())
 await click()
@@ -70,7 +70,7 @@ await frame().evaluate(()=>parent.postMessage({type:'song:performance',job:state
 await p.waitForFunction(()=>!sessionStorage.getItem('song:order:v1:72'))
 for(const mode of ['close','reload']){
  lost=mode
- await p.waitForSelector('.primary-action:enabled')
+ await p.waitForSelector('.primary-action:enabled',{state:'attached'})
  await click()
  await p.waitForFunction(()=>!!sessionStorage.getItem('song:order:v1:72'))
  if(mode==='reload'){
@@ -90,7 +90,7 @@ await p.waitForTimeout(300)
 const prior=lookups
 await p.evaluate(()=>sessionStorage.setItem('song:order:v1:73',JSON.stringify({user:73,recipe:2,orderId:'ORD-148',instance:'live-test',created:Date.now()})))
 await p.reload({waitUntil:'domcontentloaded'})
-await p.waitForSelector('.primary-action:enabled')
+await p.waitForSelector('.primary-action:enabled',{state:'attached'})
 assert.equal(lookups,prior)
 await p.evaluate(()=>sessionStorage.setItem('song:order:v1:72',JSON.stringify({user:72,recipe:1,orderId:'ORD-148',instance:'live-test',created:Date.now()})))
 await p.reload({waitUntil:'domcontentloaded'})

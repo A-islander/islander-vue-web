@@ -27,7 +27,7 @@ await p.routeWebSocket('**/ws/bar/order',ws=>{
 })
 await p.goto(origin+'/#/bar',{waitUntil:'domcontentloaded'})
 const click=()=>p.locator('.primary-action').evaluate(b=>b.click())
-await p.waitForSelector('.primary-action:enabled',{timeout:80000})
+await p.waitForSelector('.primary-action:enabled',{state:'attached',timeout:80000})
 await p.waitForSelector('.song-stage .loading',{state:'detached',timeout:100000})
 console.log('ready',p.url(),await p.locator('iframe').count())
 await click()

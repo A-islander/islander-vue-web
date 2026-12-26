@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { drinkId, readTicket, storeTicket } from '../features/bar/resume'
 import type { Checkpoint, Ticket } from '../features/bar/resume'
 import SongBarStage from '../features/bar/SongBarStage.vue'
@@ -56,13 +56,18 @@ const token = computed(() => String(localStorage.getItem('token') || store.gette
 const cue = ref<BarEvent | null>(null)
 const mobileMenuOpen = ref(false)
 const exploring = ref(false)
-const folded = ref(false)
+const drawer = ref<HTMLElement | null>(null)
+const confirming = ref(false)
+watch(confirming, () => nextTick(() => drawer.value?.focus({ preventScroll: true })))
+const moreOpen = ref(false)
 function showMenu() {
-  folded.value = false
+  moreOpen.value = false
+  confirming.value = false
   mobileMenuOpen.value = true
+  nextTick(() => drawer.value?.focus({ preventScroll: true }))
 }
 function hideMenu() {
-  folded.value = true
+  moreOpen.value = false
   mobileMenuOpen.value = false
 }
 function exploreChanged(active: boolean) {
@@ -241,10 +246,6 @@ const extrasValid = computed(() => selectedExtras.value.length <= maxExtras.valu
   return Boolean(catalog?.extra_enabled && extra.quantity > 0 && extra.quantity <= catalog.max_qty_per_drink && extra.quantity <= available)
 }))
 const canOrder = computed(() => !initializing.value && barMode.value === 'open' && selected.value?.status === 'available' && (!busy.value || (served.value && !pending.value)) && extrasValid.value)
-const colorByRecipe: Record<number, string> = {
-  1: '#e68a4d', 2: '#0a9ed0', 3: '#57a66a', 4: '#e3a234', 5: '#a85c32', 6: '#ffdf8e',
-}
-
 async function loadMenu() {
   if (preview) {
     recipes.value = previewMenu
@@ -556,19 +557,19 @@ function receive(event: BarEvent) {
 
 function startLiveOrder() {
   if (busy.value && served.value) {
-    mobileMenuOpen.value = false
+    hideMenu()
     if (!pending.value && canOrder.value && selected.value && (preview || token.value)) pending.value = snapshot(selected.value)
     say(pending.value ? '洗好器具就做' + pending.value.recipe.name + '～' : '这杯暂时不能预约，请检查营业时间和配料。')
     return
   }
   if (busy.value) {
-    mobileMenuOpen.value = false
+    hideMenu()
     busyUntil = performance.now() + 2700
     say('正在制作中，稍等一下哦～', '岛民娘', 2700)
     return
   }
   if (barMode.value !== 'open') {
-    mobileMenuOpen.value = false
+    hideMenu()
     if (barMode.value === 'closed') showDialogue(sceneGreeting())
     else say(`这么早就来喝酒呀？${openingTime.value} 开门，再来找我吧～`, '岛民娘', 5600)
     return
@@ -589,8 +590,7 @@ function submitOrder(order: NextOrder) {
   currentDrink.value = order.recipe
   stage.value = 'performing'
   showDialogue('正在把点单递给岛民娘……')
-  if (exploring.value) hideMenu()
-  else mobileMenuOpen.value = false
+  hideMenu()
   if (preview) {
     if (fallback) {
       receive({type:'order.failed', payload:{reason:'请启用 WebGL 后重新试调。'}})
@@ -724,14 +724,32 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="page-shell" :class="{ exploring, folded }" @keydown.esc="hideMenu">
-    <header v-show="!exploring" class="masthead">
-      <div class="brand-mark" aria-hidden="true"><img src="@/assets/song-of-waves.svg" alt="" /></div>
-      <div>
-        <h1>海浪之歌</h1>
-      </div>
-      <div class="masthead-actions">
-        <router-link class="header-action back-home" to="/plate/0/page/1"><i aria-hidden="true">←</i><span>返回岛民岛</span></router-link>
+
+  <main class="page-shell" :class="{ exploring }" @keydown.esc="hideMenu">
+    <header v-show="!exploring && !mobileMenuOpen" class="masthead">
+      <button class="more" aria-label="更多操作" :aria-expanded="moreOpen" @click="moreOpen = !moreOpen">•••</button>
+      <div v-if="moreOpen" class="more-list" @click="moreOpen = false">
+        <nav v-if="!preview && !exploring" class="mobile-player-actions" aria-label="玩家操作">
+          <button
+            class="player-action collect-player-action"
+            :class="{ active: collectPanelOpen }"
+            type="button"
+            @click="suppliesOpen = false; collectPanelOpen = !collectPanelOpen"
+          >
+            <span>出门搜集</span>
+            <b v-if="collectStatus">{{ collectStatus.remaining_today }}/{{ collectStatus.daily_limit }}</b>
+          </button>
+          <button
+            class="player-action supplies-player-action"
+            :class="{ active: suppliesOpen }"
+            type="button"
+            @click="collectPanelOpen = false; suppliesOpen = true"
+          >
+            <span>物品与行囊</span>
+            <b>{{ backpack.length }}</b>
+          </button>
+        </nav>
+        <router-link class="header-action back-home" to="/plate/0/page/1">← 返回岛民岛</router-link>
       </div>
     </header>
 
@@ -774,13 +792,11 @@ onBeforeUnmount(() => {
       </button>
     </section>
 
-    <button v-show="!exploring" class="mobile-menu-trigger" :aria-expanded="mobileMenuOpen" @click="showMenu">
-      <span class="menu-mobile-title"><small>TONIGHT'S MENU</small>今夜酒单</span>
-      <b>{{ selected?.name || '选一杯' }}</b>
-      <i>↑</i>
-    </button>
 
-    <div class="drawer-backdrop" :class="{ open: mobileMenuOpen }" @click="hideMenu"></div>
+    <button v-show="!exploring && !mobileMenuOpen" class="mobile-menu-trigger tide-open" :aria-expanded="mobileMenuOpen" @click="showMenu">
+      <img src="@/assets/song-of-waves.svg" width="27" alt="" />今晚酒单
+    </button>
+    <div v-show="mobileMenuOpen || moreOpen" class="drawer-backdrop" :class="{ open: mobileMenuOpen }" @click="hideMenu"></div>
 
     <section class="prototype-grid">
       <div class="stage-column">
@@ -803,26 +819,6 @@ onBeforeUnmount(() => {
           :bartender-present="barMode !== 'closed' || busy"
         />
         <button v-if="stage === 'result' || stage === 'failed'" class="text-button" @click="backToMenu(); showMenu()">回到酒单 ↗</button>
-        <nav v-if="!preview && !exploring" class="mobile-player-actions" aria-label="玩家操作">
-          <button
-            class="player-action collect-player-action"
-            :class="{ active: collectPanelOpen }"
-            type="button"
-            @click="suppliesOpen = false; collectPanelOpen = !collectPanelOpen"
-          >
-            <span>出门搜集</span>
-            <b v-if="collectStatus">{{ collectStatus.remaining_today }}/{{ collectStatus.daily_limit }}</b>
-          </button>
-          <button
-            class="player-action supplies-player-action"
-            :class="{ active: suppliesOpen }"
-            type="button"
-            @click="collectPanelOpen = false; suppliesOpen = true"
-          >
-            <span>物品与行囊</span>
-            <b>{{ backpack.length }}</b>
-          </button>
-        </nav>
         <section v-if="stage === 'result' && (drinkDetail || detailLoading)" class="drink-archive">
           <div class="archive-heading">
             <div>
@@ -862,112 +858,99 @@ onBeforeUnmount(() => {
         </section>
       </div>
 
-      <aside class="menu-panel" :class="{ 'mobile-open': mobileMenuOpen }" aria-label="今夜酒单抽屉">
-        <div class="panel-heading">
-          <div>
-            <p class="eyebrow">TONIGHT'S MENU</p>
-            <h2><img class="menu-wave" src="@/assets/song-of-waves.svg" alt="" />今夜酒单</h2>
-          </div>
-          <div class="panel-actions">
-            <button class="refresh" :disabled="loading" @click="loadMenu" title="刷新酒单">↻</button>
-            <button class="drawer-close" @click="hideMenu" aria-label="收起酒单">×</button>
-          </div>
-        </div>
 
-        <div v-if="error" class="api-error">{{ error }}</div>
-        <div v-if="loading" class="loading-lines"><i></i><i></i><i></i></div>
-        <div v-else class="recipe-list">
-          <button
-            v-for="recipe in recipes"
-            :key="recipe.id"
-            class="recipe-card"
-            :aria-pressed="recipe.id === selectedId"
-            :class="{ active: recipe.id === selectedId, unavailable: recipe.status !== 'available' }"
-            @click="selectRecipe(recipe)"
-          >
-            <span class="drink-swatch" :style="{ '--drink': colorByRecipe[recipe.id] }"></span>
-            <span class="recipe-copy">
-              <strong>{{ recipe.name }}</strong>
-              <small>{{ recipe.technique }}<template v-if="!preview"> · 今夜第 {{ recipe.order_count + 1 }} 杯</template></small>
-            </span>
-            <span class="card-arrow">›</span>
+      <aside ref="drawer" tabindex="-1" v-show="mobileMenuOpen" class="menu-panel tide-menu" :class="{ 'mobile-open': mobileMenuOpen }" aria-label="今晚酒单">
+        <h2 class="tide-title"><img width="40" src="@/assets/song-of-waves.svg" alt="" />{{ confirming ? '确认点单' : '今晚酒单' }}</h2>
+        <button v-if="confirming" class="tide-back" @click="confirming = false" aria-label="重新选酒">‹</button>
+        <button class="drawer-close tide-close" @click="hideMenu" aria-label="收起酒单">×</button>
+        <div v-if="error" class="api-error">{{ error }} <button @click="loadMenu">重试</button></div>
+        <div v-if="loading">正在取酒单…</div>
+        <div v-else v-show="!confirming" class="recipe-list tide-grid">
+          <button v-for="recipe in recipes" :key="recipe.id" class="recipe-card tide-card"
+            :aria-pressed="recipe.id === selectedId" :class="{ unavailable: recipe.status !== 'available' }"
+            @click="selectRecipe(recipe)">
+            <i class="tide-art" :style="{ '--col': ((recipe.id - 1) % 3 * 50) + '%', '--row': recipe.id <= 3 ? '0%' : '100%' }"></i>
+            <b>{{ recipe.name }}</b>
           </button>
         </div>
-
-        <div v-if="!exploring" class="preview-tools">
-          <span>{{ preview ? '本地试调 · 不扣库存' : '动画速度' }}</span>
-          <div role="group" aria-label="动画速度">
-            <button v-for="rate in [1,4,16]" :key="rate" :aria-pressed="speed === rate" @click="speed = rate">{{rate}}×</button>
+        <button v-show="!confirming" class="tide-main choose" :disabled="loading || !selected" @click="confirming = true">选这杯 →</button>
+        <div v-show="confirming" class="details">
+          <div v-if="!exploring" class="preview-tools">
+            <span>{{ preview ? '本地试调 · 不扣库存' : '动画速度' }}</span>
+            <div role="group" aria-label="动画速度">
+              <button v-for="rate in [1,4,16]" :key="rate" :aria-pressed="speed === rate" @click="speed = rate">{{rate}}×</button>
+            </div>
           </div>
-        </div>
-        <article v-if="selected" class="selected-note">
-          <div class="note-topline"><span>NO. 0{{ selected.id }}</span><span>{{ barMode === 'open' ? selected.status === 'available' ? '可调制' : '今日无货' : venueStateLabel }}</span></div>
-          <h3>{{ selected.name }}</h3>
-          <p>{{ selected.story }}</p>
-          <div class="technique"><span>手法</span><b>{{ selected.technique }}</b></div>
-        </article>
+          <article v-if="selected" class="selected-note">
+            <div class="note-topline"><span>{{ selected.technique }}</span><span>{{ barMode === 'open' ? selected.status === 'available' ? '可调制' : '今日无货' : venueStateLabel }}</span></div>
+            <h3>{{ selected.name }}</h3>
+            <p>{{ selected.story }}</p>
+            <button v-if="!preview" class="refresh" @click="loadMenu">刷新库存 ↻</button>
+          </article>
 
-        <section v-if="!preview" class="custom-order">
-          <div class="custom-heading">
-            <div><small>CUSTOM MIX</small><strong>给这杯加点东西</strong></div>
-            <button type="button" :class="{ active: extrasPickerOpen }" @click="extrasPickerOpen = !extrasPickerOpen">
-              {{ extrasPickerOpen ? '收起' : '选择' }} {{ selectedExtras.length }}/{{ maxExtras }} {{ extrasPickerOpen ? '↑' : '↓' }}
+          <section v-if="!preview" class="custom-order">
+            <div class="custom-heading">
+              <div><small>CUSTOM MIX</small><strong>给这杯加点东西</strong></div>
+              <button type="button" :class="{ active: extrasPickerOpen }" @click="extrasPickerOpen = !extrasPickerOpen">
+                {{ extrasPickerOpen ? '收起' : '选择' }} {{ selectedExtras.length }}/{{ maxExtras }} {{ extrasPickerOpen ? '↑' : '↓' }}
+              </button>
+            </div>
+            <div v-if="extrasPickerOpen" class="extra-picker">
+              <article v-for="item in mixableIngredients" :key="item.type_id" :class="{ chosen: selectedExtra(item.type_id) }">
+                <div class="extra-name">
+                  <strong>{{ item.name }}</strong><small>建议 {{ item.suggested_qty }} {{ item.unit }} · 上限 {{ item.max_qty_per_drink }}</small>
+                </div>
+                <div class="source-choice">
+                  <button
+                    type="button"
+                    :class="{ active: selectedExtra(item.type_id)?.source === 'bar' }"
+                    :disabled="!item.available || (!selectedExtra(item.type_id) && selectedExtras.length >= maxExtras)"
+                    @click="toggleExtra(item, 'bar')"
+                  >酒吧 {{ item.available_qty }}</button>
+                  <button
+                    type="button"
+                    :class="{ active: selectedExtra(item.type_id)?.source === 'backpack' }"
+                    :disabled="!backpackByType.get(item.type_id)?.quantity || (!selectedExtra(item.type_id) && selectedExtras.length >= maxExtras)"
+                    @click="toggleExtra(item, 'backpack')"
+                  >行囊 {{ backpackByType.get(item.type_id)?.quantity || 0 }}</button>
+                </div>
+                <label v-if="selectedExtra(item.type_id)" class="extra-quantity">
+                  <span>加入量</span>
+                  <input
+                    :value="selectedExtra(item.type_id)?.quantity"
+                    type="number"
+                    min="0.01"
+                    :max="extraLimit(item, selectedExtraSource(item.type_id))"
+                    step="0.01"
+                    @input="updateExtraFromEvent(item.type_id, $event)"
+                  />
+                  <b>{{ item.unit }}</b>
+                  <button type="button" @click="removeExtra(item.type_id)">×</button>
+                </label>
+              </article>
+            </div>
+            <div v-if="selectedExtras.length" class="extra-chips">
+              <button v-for="extra in selectedExtras" :key="extra.type_id" type="button" @click="removeExtra(extra.type_id)">
+                {{ extraName(extra.type_id) }} {{ extra.quantity }}{{ catalogByType.get(extra.type_id)?.unit }}
+                <small>{{ extra.source === 'backpack' ? '行囊' : '酒吧' }}</small> ×
+              </button>
+            </div>
+            <p v-else>不加也可以，原配方会保持原来的名字。</p>
+            <textarea v-model.trim="orderMessage" maxlength="80" placeholder="给岛民娘留一句话……"></textarea>
+          </section>
+
+          <div class="action-area">
+            <button class="primary-action tide-main" :class="{ busy }" :disabled="!busy && barMode === 'open' && (!canOrder || (!preview && !token.trim()))" @click="startLiveOrder">
+              <span>{{ orderActionLabel }}</span>
             </button>
           </div>
-          <div v-if="extrasPickerOpen" class="extra-picker">
-            <article v-for="item in mixableIngredients" :key="item.type_id" :class="{ chosen: selectedExtra(item.type_id) }">
-              <div class="extra-name">
-                <strong>{{ item.name }}</strong><small>建议 {{ item.suggested_qty }} {{ item.unit }} · 上限 {{ item.max_qty_per_drink }}</small>
-              </div>
-              <div class="source-choice">
-                <button
-                  type="button"
-                  :class="{ active: selectedExtra(item.type_id)?.source === 'bar' }"
-                  :disabled="!item.available || (!selectedExtra(item.type_id) && selectedExtras.length >= maxExtras)"
-                  @click="toggleExtra(item, 'bar')"
-                >酒吧 {{ item.available_qty }}</button>
-                <button
-                  type="button"
-                  :class="{ active: selectedExtra(item.type_id)?.source === 'backpack' }"
-                  :disabled="!backpackByType.get(item.type_id)?.quantity || (!selectedExtra(item.type_id) && selectedExtras.length >= maxExtras)"
-                  @click="toggleExtra(item, 'backpack')"
-                >行囊 {{ backpackByType.get(item.type_id)?.quantity || 0 }}</button>
-              </div>
-              <label v-if="selectedExtra(item.type_id)" class="extra-quantity">
-                <span>加入量</span>
-                <input
-                  :value="selectedExtra(item.type_id)?.quantity"
-                  type="number"
-                  min="0.01"
-                  :max="extraLimit(item, selectedExtraSource(item.type_id))"
-                  step="0.01"
-                  @input="updateExtraFromEvent(item.type_id, $event)"
-                />
-                <b>{{ item.unit }}</b>
-                <button type="button" @click="removeExtra(item.type_id)">×</button>
-              </label>
-            </article>
-          </div>
-          <div v-if="selectedExtras.length" class="extra-chips">
-            <button v-for="extra in selectedExtras" :key="extra.type_id" type="button" @click="removeExtra(extra.type_id)">
-              {{ extraName(extra.type_id) }} {{ extra.quantity }}{{ catalogByType.get(extra.type_id)?.unit }}
-              <small>{{ extra.source === 'backpack' ? '行囊' : '酒吧' }}</small> ×
-            </button>
-          </div>
-          <p v-else>不加也可以，原配方会保持原来的名字。</p>
-          <textarea v-model.trim="orderMessage" maxlength="80" placeholder="给岛民娘留一句话……"></textarea>
-        </section>
-
-        <div class="action-area">
-          <button class="primary-action" :class="{ busy }" :disabled="!busy && barMode === 'open' && (!canOrder || (!preview && !token.trim()))" @click="startLiveOrder">
-            <span>{{ orderActionLabel }}</span>
-          </button>
         </div>
       </aside>
     </section>
   </main>
 </template>
 
+<style src="../features/bar/menu.css"></style>
 <style scoped>
 .page-shell {
   color: #e9dfc8;
@@ -987,30 +970,6 @@ onBeforeUnmount(() => {
 }
 
 .page-shell, .page-shell * { box-sizing: border-box; }
-.page-shell button { color: inherit; font: inherit; }
-
-.page-shell {
-  width: 100%;
-  min-height: 100vh;
-  margin: 0;
-  padding: 30px clamp(24px, 3vw, 48px) 40px;
-  background:
-    linear-gradient(#07141cee, #07141cf8),
-    repeating-linear-gradient(90deg, transparent 0 47px, #17445622 47px 48px);
-}
-.masthead { display: flex; align-items: center; gap: 14px; min-height: 70px; border-bottom: 1px solid #49626a; margin-bottom: 28px; padding-bottom: 18px; }
-.masthead-actions { margin-left: auto; }
-.header-action { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 32px; padding: 5px 8px; border: 1px solid #64818a; background: #102631; box-shadow: 3px 3px 0 #030a0e; color: var(--foam); cursor: pointer; font: 9px ui-monospace, monospace; letter-spacing: .04em; text-align: center; text-decoration: none; }
-.back-home i { color: var(--brass); font: normal 12px/1 ui-monospace, monospace; }
-.header-action:hover, .header-action.active { border-color: var(--lamp); color: var(--lamp); transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #030a0e; }
-.mobile-player-actions { display: grid; grid-template-columns: .88fr 1.12fr; gap: 10px; width: min(calc(100% - 24px), 420px); margin: 14px 12px 0; }
-.player-action { display: flex; align-items: center; justify-content: space-between; min-width: 0; height: 36px; padding: 5px 9px 5px 11px; border: 1px solid; box-shadow: 3px 3px 0 #030a0e; cursor: pointer; font: 10px ui-monospace, monospace; letter-spacing: .04em; }
-.player-action b { display: grid; place-items: center; min-width: 25px; height: 20px; margin-left: 6px; padding: 0 4px; font-size: 8px; font-weight: 700; }
-.collect-player-action { border-color: #a96d3d; background: #4b2924; color: #f3c377; }
-.collect-player-action b { border-left: 1px solid #a96d3d; color: #fff0d1; }
-.supplies-player-action { border-color: #4f7d83; background: #12323d; color: #9bd8d0; }
-.supplies-player-action b { border-left: 1px solid #4f7d83; color: #e9dfc8; }
-.player-action.active, .player-action:hover { border-color: #f0bd67; color: #fff0d1; transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #030a0e; }
 .collect-backdrop { display: block; position: fixed; inset: 0; z-index: 60; width: 100%; border: 0; background: #02090dcc; }
 .collect-panel { position: fixed; z-index: 65; left: 50%; bottom: 24px; display: grid; grid-template-columns: minmax(190px, 1fr) minmax(220px, 1.25fr) auto; align-items: center; gap: 18px; width: min(760px, calc(100vw - 48px)); max-height: calc(100dvh - 48px); margin: 0; padding: 19px; overflow: auto; transform: translateX(-50%); border: 1px solid #76502e; background: linear-gradient(100deg, #25191a, #102631); box-shadow: 7px 7px 0 #030a0e; }
 .collect-close { display: grid; place-items: center; position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; padding: 0; border: 1px solid #76502e; background: #4d2927; color: var(--lamp); cursor: pointer; font: 18px ui-monospace, monospace; }
@@ -1024,15 +983,6 @@ onBeforeUnmount(() => {
 .collect-result small { color: #8cc8c2; font: 10px ui-monospace, monospace; }
 .collect-error { color: #efb09c; font-size: 11px; line-height: 1.5; }
 .collect-action { min-width: 150px; padding: 11px 13px; border: 1px solid #c08a48; background: #a6673f; box-shadow: 3px 3px 0 #4d2927; color: #fff4df; cursor: pointer; font-weight: 900; white-space: nowrap; }
-.brand-mark { display:grid; place-items:center; width:50px; height:50px; background:#054749; border:2px solid var(--brass); border-radius:50%; }
-.brand-mark img { width:76%; }
-.menu-wave { width:1.22em; vertical-align:middle; margin-right:.32em; }
-.menu-mobile-title { padding-left:36px; background:url('~@/assets/song-of-waves.svg') left center / 28px auto no-repeat; }
-.eyebrow { margin: 0 0 3px; font: 700 10px/1.2 ui-monospace, monospace; letter-spacing: .17em; color: var(--brass); }
-h1 { margin: 0; font-size: clamp(25px, 3vw, 40px); line-height: 1; letter-spacing: .12em; color: var(--paper); }
-.prototype-grid { display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(330px, .85fr); gap: 34px; align-items: start; }
-.stage-column { min-width: 0; }
-.text-button { float: right; margin-top: 5px; padding: 0; border: 0; background: transparent; color: var(--foam); cursor: pointer; }
 .drink-archive { margin: 24px 12px 0; padding: 20px; border: 1px solid #49626a; background: #0b1d25; box-shadow: 8px 8px 0 #030a0e; }
 .archive-heading { display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 13px; border-bottom: 1px dashed #49626a; }
 .archive-heading h2 { font-size: 20px; }
@@ -1051,173 +1001,42 @@ h1 { margin: 0; font-size: clamp(25px, 3vw, 40px); line-height: 1; letter-spacin
 .drink-extras span { padding: 5px 8px; background: #173743; color: var(--foam); font-size: 10px; }
 .drink-extras b { margin-left: 5px; color: var(--lamp); font-weight: 500; }
 
-.panel-actions { display: flex; gap: 7px; }
-h2 { margin: 0; font-size: 27px; letter-spacing: .14em; }
-.refresh { width: 36px; height: 36px; border: 1px solid #49626a; background: var(--sea-deep); color: var(--foam); cursor: pointer; font: 21px monospace; }
-.drawer-close, .mobile-menu-trigger, .drawer-backdrop { display: none; }
-.recipe-card.unavailable { opacity: .42; }
-.card-arrow { color: var(--brass); font: 22px monospace; }
-.note-topline { display: flex; justify-content: space-between; color: #8b5637; font: 9px ui-monospace, monospace; letter-spacing: .12em; }
-.selected-note h3 { margin: 12px 0 8px; font-size: 22px; letter-spacing: .1em; }
-.selected-note p { min-height: 45px; margin: 0; font-size: 12px; line-height: 1.7; }
-.technique { display: flex; align-items: center; justify-content: space-between; margin-top: 13px; padding-top: 9px; border-top: 1px dashed #8b755e; font-size: 11px; }
-.technique b { color: #9a3f32; font-size: 14px; }
-.custom-order { display: grid; gap: 9px; margin-top: 17px; padding-top: 15px; border-top: 1px dashed #49626a; }
-.custom-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
-.custom-heading > div { display: grid; gap: 3px; }
-.custom-heading small { color: var(--brass); font: 8px ui-monospace, monospace; letter-spacing: .14em; }
-.custom-heading strong { color: var(--paper); font-size: 13px; }
-.custom-heading button { padding: 7px 8px; border: 1px solid #64818a; background: #173743; color: var(--foam); cursor: pointer; font-size: 10px; }
-.custom-heading button.active { border-color: var(--lamp); color: var(--lamp); }
-.custom-order > p { color: #718c93; font-size: 10px; line-height: 1.5; }
-.extra-picker { display: grid; gap: 6px; max-height: 232px; overflow: auto; padding: 7px; border: 1px solid #314d56; background: #07141c; }
-.extra-picker article { display: grid; grid-template-columns: minmax(100px,1fr) auto; gap: 7px 9px; padding: 9px; border: 1px solid #263d45; background: #102631; }
-.extra-picker article.chosen { border-color: #64818a; box-shadow: inset 3px 0 var(--coral); }
-.extra-name { display: grid; gap: 3px; }
-.extra-name strong { color: var(--paper); font-size: 11px; }
-.extra-name small { color: #718c93; font: 8px ui-monospace, monospace; }
-.source-choice { display: flex; gap: 4px; }
-.source-choice button { min-width: 64px; padding: 6px; border: 1px solid #314d56; background: #0b1d25; color: #7f999f; cursor: pointer; font-size: 8px; }
-.source-choice button.active { border-color: var(--foam); background: #173743; color: var(--foam); }
-.extra-quantity { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 62px auto 24px; align-items: center; gap: 5px; padding-top: 6px; border-top: 1px dashed #263d45; color: #b9ad95; font-size: 9px; }
-.extra-quantity input { width: 100%; padding: 5px; border: 1px solid #49626a; outline: 0; background: #07141c; color: var(--paper); font: 9px ui-monospace, monospace; }
-.extra-quantity b { color: var(--foam); font-weight: 500; }
-.extra-quantity button { width: 24px; height: 24px; border: 1px solid #76502e; background: #4d2927; color: var(--lamp); cursor: pointer; }
-.extra-chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.extra-chips button { padding: 5px 7px; border: 1px solid #64818a; background: #173743; color: var(--foam); cursor: pointer; font-size: 9px; }
-.extra-chips small { margin-left: 4px; color: var(--lamp); }
-.custom-order textarea { width: 100%; min-height: 49px; resize: vertical; padding: 8px; border: 1px solid #314d56; outline: 0; background: #07141c; color: var(--paper); font: 10px/1.5 ui-monospace, monospace; }
-.custom-order textarea:focus { border-color: var(--foam); }
-.primary-action span { font-weight: 900; letter-spacing: .1em; }
-button:disabled { cursor: not-allowed; opacity: .38; }
-.api-error { margin: 14px 0; padding: 10px; color: #efb09c; background: #411f25; font-size: 11px; line-height: 1.5; }
-.loading-lines { display: grid; gap: 8px; margin: 22px 0; }
-.loading-lines i { height: 10px; background: #173743; animation: loading 1s steps(3) infinite; }
-.loading-lines i:nth-child(2) { width: 77%; animation-delay: .15s; }
-.loading-lines i:nth-child(3) { width: 56%; animation-delay: .3s; }
-@keyframes loading { 50% { background: #2f6170; } }
-
-/* Share the inset navy rail and warm selected pill with the camera controls. */
-.menu-panel { padding: 16px; border-radius: 28px; border: 1px solid #ffffff30; background: #102831e0; box-shadow: 0 12px 30px #0003; }
-.panel-heading { display: flex; justify-content: space-between; padding: 3px 6px 12px; border: none; align-items: center; }
-.panel-heading h2 { font: 600 19px system-ui; letter-spacing: .07em; }
-.panel-heading .eyebrow { display: none; }
-.panel-heading button, .custom-heading button { border-radius: 22px; background: transparent; border-color: #ffffff30; color: #fff1ce; }
-.recipe-list { display: grid; gap: 2px; margin: 0; padding: 4px; background: #111e35cf; border: 1px solid #ffffff30; border-radius: 28px; }
-.recipe-card { display: grid; gap: 11px; align-items: center; width: 100%; text-align: left; background: transparent; cursor: pointer; transition: background .12s; padding: 9px 13px; border: none; border-radius: 24px; color: #fff1ce; grid-template-columns: 18px 1fr 14px; }
-.recipe-card:hover, .recipe-card.active, .panel-heading button:hover { transform: none; background: #ffdb99; color: #342433; box-shadow: none; }
-.recipe-copy { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-.recipe-copy strong, .recipe-copy small, .card-arrow { color: inherit; letter-spacing: 0; font-family: system-ui; }
-.recipe-copy strong { font-size: 13px; font-weight: 500; }
-.recipe-copy small { font-size: 10px; opacity: .75; }
-.drink-swatch { align-self: center; border: 2px solid; clip-path: polygon(10% 0, 90% 0, 78% 100%, 22% 100%); width: 14px; height: 19px; border-color: currentColor; background: linear-gradient(transparent 28%,var(--drink) 28%); }
-.action-area { display: grid; margin-top: 12px; }
-button.primary-action { display: flex; align-items: center; border: 0; cursor: pointer; justify-content: space-between; padding: 13px 15px; background: var(--coral); box-shadow: 4px 4px 0 #702d2a; color: #fff4df; }
-.primary-action.busy { background: #146c65; color: #fff1ce; }
-.primary-action:not(:disabled):hover { filter: brightness(1.08); }
-.selected-note { position: relative; margin-top: 20px; padding: 17px; color: #182a2f; border-radius: 19px; background: #fff1ce; box-shadow: none; transform: none; }
-.preview-tools { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: #ffdb99; margin: 12px 4px; }
-.preview-tools div { border: 1px solid #ffffff30; border-radius: 22px; padding: 3px; }
-.preview-tools button { background: transparent; border: none; border-radius: 20px; padding: 6px 9px; cursor: pointer; color: #fff1ce; }
-.preview-tools button[aria-pressed=true] { color: #342433; background: #ffdb99; }
-
-@media (max-width: 920px) {
-  .page-shell { width: 100%; padding: 16px 12px 84px; }
-  .prototype-grid { grid-template-columns: 1fr; }
-  .collect-panel { grid-template-columns: 1fr auto; margin-top: -5px; }
-  .collect-result, .collect-error { grid-column: 1 / -1; grid-row: 2; }
-  .mobile-menu-trigger { display: grid; grid-template-columns: 1fr auto 20px; align-items: center; gap: 12px; width: 100%; margin: 0 0 16px; padding: 10px 12px; border: 1px solid #49626a; background: #102631; box-shadow: 4px 4px 0 #030a0e; text-align: left; cursor: pointer; }
-  .mobile-menu-trigger span { display: grid; gap: 2px; color: var(--paper); font-weight: 900; }
-  .mobile-menu-trigger small { color: var(--brass); font: 8px ui-monospace, monospace; letter-spacing: .13em; }
-  .mobile-menu-trigger b { color: var(--foam); font-size: 12px; font-weight: 500; }
-  .mobile-menu-trigger i { color: var(--coral); font: normal 18px ui-monospace, monospace; }
-  .drawer-backdrop { display: block; position: fixed; inset: 0; z-index: 40; background: #02090dcc; opacity: 0; visibility: hidden; transition: opacity .18s steps(3), visibility .18s; }
-  .drawer-backdrop.open { opacity: 1; visibility: visible; }
-  .menu-panel { position: fixed; z-index: 50; left: 10px; right: 10px; bottom: 10px; width: auto; max-height: calc(100dvh - 42px); overflow: auto; overscroll-behavior: contain; transform: translateY(calc(100% + 24px)); transition: transform .24s steps(5); box-shadow: 8px 8px 0 #030a0e; }
-  .menu-panel.mobile-open { transform: translateY(0); }
-  .drawer-close { display: block; width: 36px; height: 36px; border: 1px solid #76502e; background: #4d2927; color: var(--lamp); cursor: pointer; font: 18px ui-monospace, monospace; }
-  .recipe-list { grid-template-columns: repeat(2, 1fr); }
-  .selected-note { transform: none; }
-}
-@media (max-width: 560px) {
-  .masthead { margin-bottom: 17px; }
-  .mobile-player-actions { width: calc(100% - 10px); margin: 12px 5px 0; }
-  .player-action:hover { transform: none; box-shadow: 3px 3px 0 #030a0e; }
-  .player-action:active { border-color: #f0bd67; color: #fff0d1; transform: translate(1px, 1px); box-shadow: 2px 2px 0 #030a0e; }
-  .collect-panel { left: 0; right: 0; bottom: 0; grid-template-columns: 1fr; gap: 12px; width: 100%; max-height: min(76dvh, 620px); padding: 20px 16px calc(18px + env(safe-area-inset-bottom)); transform: none; border-width: 1px 0 0; box-shadow: 0 -8px 0 #030a0e88; }
-  .collect-copy { padding-right: 38px; }
-  .collect-result, .collect-error { grid-column: auto; grid-row: auto; }
-  .collect-action { width: 100%; }
-  .brand-mark { width: 42px; height: 42px; transform: scale(.84); transform-origin: left center; margin-right: -6px; }
-  .prototype-grid { gap: 20px; }
-  .menu-panel { padding: 15px; }
-  .extra-picker article { grid-template-columns: 1fr; }
-  .source-choice { grid-column: 1; }
-  .recipe-list { grid-template-columns: 1fr; max-height: 174px; overflow: auto; }
-  .drink-archive { margin: 18px 5px 0; padding: 15px; }
-  .archive-grid { grid-template-columns: 1fr; gap: 16px; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
-}
-
 /* The stage owns the viewport. Only visible controls intercept gestures. */
 .page-shell { position:fixed; inset:0; min-height:0; height:100dvh; overflow:hidden; padding:0; font-family:system-ui,sans-serif; }
 .prototype-grid,.stage-column { display:block; width:100%; height:100%; }
-.masthead,.mobile-player-actions,.mobile-menu-trigger,.text-button,.drink-archive,.menu-panel { position:fixed; z-index:10; margin:0; }
-.masthead,.mobile-player-actions,.mobile-menu-trigger { display:flex; align-items:center; width:auto; min-height:0; gap:5px; padding:4px; background:#102831ed; border:1px solid #ffffff30; border-radius:28px; box-shadow:0 5px 20px #07141c24; }
-.masthead { top:max(14px,env(safe-area-inset-top)); left:14px; padding-left:12px; }
-.masthead h1 { font:600 16px system-ui; letter-spacing:.08em; margin:0 6px; }
-.masthead .brand-mark { width:28px;height:28px;transform:none;margin:0; }
-.header-action,.player-action { border:none; background:transparent; border-radius:22px; color:#fff1ce; box-shadow:none; font:13px system-ui; padding:8px 11px; }
-.header-action:hover,.player-action:hover,.player-action.active { background:#28545a; box-shadow:none; transform:none; }
-.mobile-player-actions { top:75px;left:14px; }
-.player-action b { border:0;font-size:11px;color:#ffdb99; }
-.menu-panel { top:max(14px,env(safe-area-inset-top));right:14px;left:auto;bottom:auto;width:min(302px,calc(100vw - 28px)); max-height:calc(100dvh - 92px); overflow:auto; overscroll-behavior:contain; padding:10px; scrollbar-width:thin; background:#102831f2; }
-.drawer-close { display:block;font-size:20px; }
-.mobile-menu-trigger { display:none;right:14px;top:max(14px,env(safe-area-inset-top));padding:11px 16px;color:#fff1ce;cursor:pointer; }
-.mobile-menu-trigger small,.mobile-menu-trigger b { display:none; }
-.mobile-menu-trigger i { font:16px system-ui;color:var(--lamp); }
-.folded .menu-panel:not(.mobile-open),.exploring .menu-panel:not(.mobile-open) { display:none; }
-.folded .mobile-menu-trigger {display:flex}
-.panel-heading {padding:0 6px 7px}
-.panel-heading h2 {font-size:16px}
-.recipe-card {padding:9px 10px;gap:6px}
-.recipe-copy small {font-size:11px}
-.selected-note {margin-top:8px;padding:10px 13px;border-radius:16px}
-.selected-note h3 {margin:5px 0;font:600 16px system-ui}
-.selected-note p {min-height:0;font:13px/1.5 system-ui;margin:0}
-.technique,.custom-heading small,.custom-order > p {display:none}
-.custom-order {margin:8px 0 0;padding:8px;border-radius:16px}
-.custom-order textarea {min-height:35px;height:36px;border-radius:10px;font:13px system-ui}
-.action-area {position:sticky;bottom:0;background:#102831;z-index:2;padding:4px;border-radius:24px;margin-top:6px}
-button.primary-action {background:#ffda91;color:#392914;box-shadow:none;border-radius:22px;justify-content:center;font:600 14px system-ui}
+
+.masthead {position:fixed;top:max(15px,env(safe-area-inset-top));right:15px;z-index:25}
+.more,.more-list,.text-button {border:0;border-radius:23px;background:#fff6df;color:#075752;box-shadow:0 4px 0 #65ac98,0 7px 16px #46200e33;font:750 15px system-ui;cursor:pointer}
+.more {width:44px;height:44px;letter-spacing:1px}
+.more-list {position:absolute;right:0;top:55px;padding:8px;width:185px}
+.player-action,.header-action {display:flex;justify-content:space-between;width:100%;padding:11px 15px;font:inherit;color:inherit;background:none;border:0;cursor:pointer;border-radius:17px;text-decoration:none}
+.player-action:hover,.header-action:hover {background:#f5e4bd}
+.drawer-backdrop {position:fixed;inset:0;z-index:20}
+.drawer-backdrop.open {z-index:50;background:#351e0b19}
+.menu-panel:focus {outline:none}
+.menu-panel .tide-art {background-image:url('../features/bar/cocktails.webp')}
+.tide-title img {filter:brightness(0) saturate(100%) invert(35%) sepia(48%) saturate(855%) hue-rotate(128deg)}
+.unavailable {opacity:.58}
+.details {font-size:14px}
+.selected-note,.extra-picker article {border-radius:20px;background:#fffdf6;padding:14px;margin:10px 0}
+.selected-note h3 {font-size:21px;margin:6px 0}
+.selected-note p,.custom-order p {font-weight:500;line-height:1.6;margin:5px 0}
+.note-topline,.preview-tools,.custom-heading,.extra-name,.extra-quantity {display:flex;justify-content:space-between;align-items:center;gap:5px}
+.note-topline,.extra-name small,.api-error {color:#ab4528}
+.details button:not(.tide-main),.api-error button {background:#d6eddb;border-radius:20px;padding:7px 11px;margin:2px}
+.details button:is(.active,[aria-pressed=true]) {background:#09665f;color:#fff8df}
+.custom-heading small {display:none}
+.custom-order textarea,.extra-quantity input {border:1px solid #8dc8b2;background:#fffdf7;color:inherit;border-radius:12px;padding:9px;width:100%;font:16px system-ui}
+.custom-order textarea {height:52px;resize:vertical;margin-top:8px}
+.extra-quantity input {min-width:0}
+.details .action-area {position:sticky;bottom:0}
+.text-button,.drink-archive {position:fixed;z-index:10;margin:0}
 .text-button {bottom:76px;left:16px;padding:10px 14px;color:#ffdb99;border-radius:22px;background:#102831ef;cursor:pointer}
 .drink-archive {left:14px;bottom:125px;width:min(400px,calc(100vw - 28px));max-height:45dvh;overflow:auto;border-radius:20px;background:#102831ed;box-shadow:none}
 .exploring :is(.drink-archive,.text-button){display:none}
-@media(max-width:920px){
- .masthead,.mobile-menu-trigger{top:max(10px,env(safe-area-inset-top))}
- .masthead{left:9px;padding-left:8px}
- .masthead h1{font-size:14px}
- .masthead .brand-mark{width:22px;height:22px}
- .header-action{font-size:12px;padding:7px}
- .mobile-menu-trigger{display:flex;right:9px;font-size:13px}
- .mobile-player-actions{left:9px;top:max(62px,calc(env(safe-area-inset-top) + 52px))}
- .player-action{height:30px;padding:6px 9px;font-size:12px}
- .menu-panel {z-index:50;top:auto;bottom:max(8px,env(safe-area-inset-bottom));left:8px;right:8px;width:auto;max-height:calc(100dvh - 32px);box-shadow:none;transition:transform .2s ease}
- .menu-panel:not(.mobile-open){visibility:hidden}
- .recipe-list {max-height:none;grid-template-columns:1fr 1fr;overflow:visible;border-radius:20px}
- .recipe-card{grid-template-columns:14px 1fr;min-height:50px;padding:7px;border-radius:15px}
- .recipe-copy{align-items:start;flex-direction:column;gap:2px}
- .recipe-copy small{font-size:10px}
- .card-arrow{display:none}
- .custom-order textarea{font-size:16px}
- .drink-archive{bottom:158px;max-height:38dvh}
- .text-button{left:10px;bottom:83px}
-}
-</style>
 
+@media(max-width:480px){.masthead{right:10px}.details{font-size:13px}}
+</style>
 <style>
 html.bar-route-active,
 html.bar-route-active body,
