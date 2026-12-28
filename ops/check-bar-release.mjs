@@ -28,7 +28,7 @@ try {
  await page.locator('.song-stage .loading').waitFor({state:'detached',timeout:90000})
  const frame=page.frames().find(f=>f.url().includes('song-bar.html?stage=bar'))
  assert(frame)
- assert.equal(new URL(frame.url()).searchParams.get('v'),process.env.BAR_VERSION||'39')
+ assert.equal(new URL(frame.url()).searchParams.get('v'),process.env.BAR_VERSION||'40')
  if(!process.env.BAR_VERSION){
   const local=readFileSync(new URL('../public/song-bar.html',import.meta.url))
   const revision=createHash('sha256').update(local).digest('hex').slice(0,16)
