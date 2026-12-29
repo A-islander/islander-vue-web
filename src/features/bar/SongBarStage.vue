@@ -9,6 +9,7 @@ const emit = defineEmits(['checkpoint', 'performance', 'fallback', 'recovered', 
 const props = defineProps<{
   binding: {instance: string; orderId?: string; drinkId?: string} | null
   restored?: Checkpoint
+  busy: boolean
   pending?: number
   job: number
   cancel: number
@@ -36,7 +37,8 @@ let finishedJob = 0
 let timer = 0
 let serial = 0
 const diagnostics = process.env.NODE_ENV === 'development' && new URLSearchParams(location.search).get('runtime') === '1'
-const stageUrl = './song-bar.html?stage=bar&v=40&rev=' + barRevision + (diagnostics ? '&runtime=1' : '') + '#bar'
+const landing = new URLSearchParams(location.search).get('arrival') === 'island'
+const stageUrl = './song-bar.html?stage=bar&v=41&rev=' + barRevision + (diagnostics ? '&runtime=1' : '') + (landing ? '&arrival=island' : '') + '#bar'
 const generation = ref(0)
 const resume = shallowRef<Checkpoint | null>(null)
 
@@ -94,7 +96,7 @@ function sync() {
   frame.value?.contentWindow?.postMessage({
     binding: props.binding ? { ...props.binding } : undefined,
     resume: resume.value?.job === job ? { ...resume.value } : undefined,
-    type: 'song:state', serial, pending: props.pending, job, cancel: props.cancel, speed: props.speed, serverTime: Date.now() + props.serverClockOffset, staff: props.bartenderPresent,
+    type: 'song:state', busy: props.busy, serial, pending: props.pending, job, cancel: props.cancel, speed: props.speed, serverTime: Date.now() + props.serverClockOffset, staff: props.bartenderPresent,
     minute: props.minute, openMinute: props.openMinute, closeMinute: props.closeMinute, mode: props.barMode,
     recipe: props.recipe?.id, action: props.cue?.type, phase: props.cue?.payload?.stage,
   }, location.origin)
@@ -122,7 +124,8 @@ function receive(event: MessageEvent) {
     clearTimeout(timer)
     ready.value = true
     slow.value = false
-    emit('explore', false)
+    emit('explore', landing)
+    if (landing) frame.value.focus()
     emit('recovered')
     syncSpeaker()
     sync()
@@ -132,7 +135,7 @@ function receive(event: MessageEvent) {
 watch(() => props.job, job => { resume.value = props.restored?.job === job ? props.restored : null }, { immediate: true })
 watch(() => [props.binding?.orderId, props.binding?.drinkId], sync)
 watch(() => props.cue, () => { serial++; sync() })
-watch(() => [props.job, props.pending, props.cancel, props.speed, props.recipe?.id, props.bartenderPresent, props.serverClockOffset, props.minute, props.openMinute, props.closeMinute, props.barMode], sync)
+watch(() => [props.busy, props.job, props.pending, props.cancel, props.speed, props.recipe?.id, props.bartenderPresent, props.serverClockOffset, props.minute, props.openMinute, props.closeMinute, props.barMode], sync)
 onMounted(() => {
   window.addEventListener('message', receive)
   armTimeout()
@@ -145,12 +148,12 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="song-stage" :class="props.barMode">
-    <iframe v-if="!failed" ref="frame" title="海浪之歌 · 三维酒吧" :key="generation" :src="stageUrl" allowfullscreen @error="stageError"></iframe>
+    <iframe v-if="!failed" ref="frame" title="海浪之歌 · 岛民岛" :key="generation" :src="stageUrl" allowfullscreen @error="stageError"></iframe>
     <div v-if="!ready" class="loading" role="status">
       <span v-if="failed">三维场景暂时无法显示，请检查网络和 WebGL。</span>
       <span v-else-if="slow">载入时间较长，仍在等待三维场景…</span>
       <span v-else>{{ retried ? '正在恢复三维场景…' : '正在载入海浪之歌…' }}</span>
-      <button v-if="failed || slow" type="button" @click="retry">重新载入 3D</button>
+      <button v-if="(failed || slow)" type="button" @click="retry">重新载入 3D</button>
     </div>
     <div v-if="diagnostics && !failed" class="runtime-tools">
       <button :disabled="!ready" @click="rebuild">重建舞台</button>

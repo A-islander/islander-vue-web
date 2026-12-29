@@ -263,19 +263,30 @@ async function loadMenu() {
   }
 }
 
+let environmentPending = false
+let lastClockSync = 0
 async function loadEnvironment() {
+  if (environmentPending || disposed) return
+  environmentPending = true
   try {
     const result = await fetchIslandEnvironment()
+    if (disposed) return
     environment.value = result
-    serverClockOffset.value = result.time?.server_time ? result.time.server_time * 1000 - Date.now() : 0
+    if (Number.isFinite(result.time?.server_time) && result.time.server_time > 0) {
+      lastClockSync = Date.now()
+      serverClockOffset.value = result.time.server_time * 1000 - lastClockSync
+    }
+    if (preview) return
     localStorage.setItem('islander.environment', JSON.stringify(result))
   } catch (reason) {
+    if (preview) return
     const cached = localStorage.getItem('islander.environment')
     if (cached && !environment.value) {
       try { environment.value = JSON.parse(cached) as IslandEnvironment } catch (_) { /* use calm fallback */ }
     }
     console.warn('island environment load failed', reason)
   } finally {
+    environmentPending = false
     viewerNow.value = new Date(Date.now() + serverClockOffset.value)
   }
 }
@@ -687,8 +698,10 @@ function backToMenu() {
 let retryTimer = 0
 onMounted(async () => {
   document.documentElement.classList.add('bar-route-active')
-  if (preview) await loadMenu()
-  else await Promise.all([loadMenu(), loadCollectStatus(), loadSupplies(), loadEnvironment()])
+  if (preview) {
+    void loadEnvironment()
+    await loadMenu()
+  } else await Promise.all([loadMenu(), loadCollectStatus(), loadSupplies(), loadEnvironment()])
   if (disposed) return
   initializing.value = false
   const archivedId = Number(new URLSearchParams(location.search).get('drink') || 0)
@@ -698,12 +711,14 @@ onMounted(async () => {
   }
   window.addEventListener('online', retryTicket)
   retryTimer = window.setInterval(retryTicket, 12000)
-  clockTimer = setInterval(() => { viewerNow.value = new Date(Date.now() + serverClockOffset.value) }, 30000)
-  if (!preview) environmentTimer = setInterval(loadEnvironment, 5 * 60 * 1000)
+  clockTimer = setInterval(() => { viewerNow.value = new Date(Date.now() + serverClockOffset.value) }, 1000)
+  environmentTimer = setInterval(loadEnvironment, 5 * 60 * 1000)
   document.addEventListener('visibilitychange', refreshViewerClock)
 })
 function refreshViewerClock() {
-  if (!document.hidden) viewerNow.value = new Date(Date.now() + serverClockOffset.value)
+  if (document.hidden) return
+  viewerNow.value = new Date(Date.now() + serverClockOffset.value)
+  if (Math.abs(Date.now() - lastClockSync) >= 60000) void loadEnvironment()
 }
 watch(busy, performing => {
   if (!performing && barMode.value === 'closed') dismissSpeech()
@@ -801,7 +816,7 @@ onBeforeUnmount(() => {
     <section class="prototype-grid">
       <div class="stage-column">
         <SongBarStage
-          :restored="restored" @checkpoint="remember"
+          :busy="busy" :restored="restored" @checkpoint="remember"
           :job="job" :pending="pending?.recipe.id" :binding="binding" :cancel="cancel" :speed="speed"
           @menu="showMenu" @explore="exploreChanged"
           @performance="onPerformance" @fallback="onFallback" @recovered="onRecovered"

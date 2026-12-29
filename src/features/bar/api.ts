@@ -64,7 +64,7 @@ export function fetchIngredients(): Promise<IngredientCatalog> {
 }
 
 export function fetchIslandEnvironment(): Promise<IslandEnvironment> {
-  return getBarData('/api/island/environment')
+  return getBarData('/api/island/environment', { cache: 'no-store' })
 }
 
 export async function fetchBackpack(token: string): Promise<BackpackItem[]> {
