@@ -38,7 +38,7 @@ let timer = 0
 let serial = 0
 const diagnostics = process.env.NODE_ENV === 'development' && new URLSearchParams(location.search).get('runtime') === '1'
 const landing = new URLSearchParams(location.search).get('arrival') === 'island'
-const stageUrl = './song-bar.html?stage=bar&v=42&rev=' + barRevision + (diagnostics ? '&runtime=1' : '') + (landing ? '&arrival=island' : '') + '#bar'
+const stageUrl = './song-bar.html?stage=bar&v=43&rev=' + barRevision + (diagnostics ? '&runtime=1' : '') + (landing ? '&arrival=island' : '') + '#bar'
 const generation = ref(0)
 const resume = shallowRef<Checkpoint | null>(null)
 
